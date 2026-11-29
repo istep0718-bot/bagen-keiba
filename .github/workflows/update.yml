@@ -39,11 +39,17 @@ jobs:
       - name: Settle results first (lightweight)
         run: python bot.py --settle-only
 
+      - name: Generate weekly summary (settled only)
+        run: |
+          python scripts/generate_weekly_summary.py \
+            --history docs/history.json \
+            --out docs/weekly_summary.json
+
       - name: Commit settled results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json docs/history.json docs/cache.json
+          git add docs/data.json docs/history.json docs/cache.json docs/weekly_summary.json
           if git diff --cached --quiet; then
             echo "No settlement changes to commit."
           else
@@ -54,6 +60,12 @@ jobs:
       - name: Run BAGEN prediction engine
         run: python bot.py
 
+      - name: Generate weekly summary (after prediction cycle)
+        run: |
+          python scripts/generate_weekly_summary.py \
+            --history docs/history.json \
+            --out docs/weekly_summary.json
+
       - name: Check generated JSON
         run: |
           python - <<'PY'
@@ -62,20 +74,25 @@ jobs:
           for filename in [
             "docs/data.json",
             "docs/history.json",
+            "docs/cache.json",
+            "docs/weekly_summary.json",
           ]:
-            path = Path(filename)
-            if not path.exists():
-              raise SystemExit(f"Missing file: {filename}")
-            with path.open(encoding="utf-8") as f:
-              json.load(f)
-            print(f"JSON OK: {filename}")
+              path = Path(filename)
+              if not path.exists():
+                  raise SystemExit(f"Missing file: {filename}")
+              with path.open(encoding="utf-8") as f:
+                  json.load(f)
+              print(f"JSON OK: {filename}")
           PY
+
+      - name: Validate BAGEN JSON (structure)
+        run: python scripts/validate_bagen_json.py
 
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json docs/history.json docs/cache.json
+          git add docs/data.json docs/history.json docs/cache.json docs/weekly_summary.json
           if git diff --cached --quiet; then
             echo "No data changes to commit."
           else
