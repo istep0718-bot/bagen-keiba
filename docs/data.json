@@ -1,7 +1,7 @@
 {
   "site": "BAGEN KEIBA",
   "engine_version": "BAGEN_34.23_EXPERT",
-  "generated_at": "2026-11-30T11:01:28.508193+09:00",
+  "generated_at": "2026-11-30T11:31:05.384421+09:00",
   "race_date": "2026-11-30",
   "status": "OK",
   "warnings": [
@@ -29106,17 +29106,153 @@
         }
       ],
       "is_finished": true,
-      "result_finishes": [],
-      "payouts": {},
-      "win_hit": null,
-      "win_return": 0,
-      "all_bet_return": null,
+      "result_finishes": [
+        8,
+        10,
+        11,
+        6,
+        12,
+        7,
+        1,
+        14,
+        15,
+        13,
+        2,
+        3,
+        4,
+        9,
+        5
+      ],
+      "payouts": {
+        "win": {
+          "8": 130
+        },
+        "place": {
+          "8": 110,
+          "10": 150,
+          "11": 250
+        },
+        "quinella": {
+          "8-10": 330
+        },
+        "wide": {
+          "8-10": 210,
+          "8-11": 410,
+          "10-11": 1120
+        },
+        "trio": {
+          "8-10-11": 1410
+        },
+        "trifecta": {
+          "8-10-11": 3140
+        },
+        "exacta": {
+          "8-10": 400
+        }
+      },
+      "win_hit": true,
+      "win_return": 260,
+      "all_bet_return": 920,
       "race_cost": 1500,
-      "race_profit": null,
-      "settlement_complete": false,
-      "settled_lines": [],
-      "settlement_status": "結果ページから上位着順を取得できませんでした",
-      "payout_confirmed": false,
+      "race_profit": -580,
+      "settlement_complete": true,
+      "settled_lines": [
+        {
+          "label": "単勝 8 (200円)",
+          "type": "win",
+          "horses": [
+            8
+          ],
+          "stake_yen": 200,
+          "hit": true,
+          "finish_match": true,
+          "return_yen": 260,
+          "payout_per_100": 130
+        },
+        {
+          "label": "馬連 8-10 (200円)",
+          "type": "quinella",
+          "horses": [
+            8,
+            10
+          ],
+          "stake_yen": 200,
+          "hit": true,
+          "finish_match": true,
+          "return_yen": 660,
+          "payout_per_100": 330
+        },
+        {
+          "label": "馬連 5-8 (300円)",
+          "type": "quinella",
+          "horses": [
+            5,
+            8
+          ],
+          "stake_yen": 300,
+          "hit": false,
+          "finish_match": false,
+          "return_yen": 0,
+          "payout_per_100": null
+        },
+        {
+          "label": "3連複 5-8-10 (400円)",
+          "type": "trio",
+          "horses": [
+            5,
+            8,
+            10
+          ],
+          "stake_yen": 400,
+          "hit": false,
+          "finish_match": false,
+          "return_yen": 0,
+          "payout_per_100": null
+        },
+        {
+          "label": "3連複 8-10-13 (200円)",
+          "type": "trio",
+          "horses": [
+            8,
+            10,
+            13
+          ],
+          "stake_yen": 200,
+          "hit": false,
+          "finish_match": false,
+          "return_yen": 0,
+          "payout_per_100": null
+        },
+        {
+          "label": "ワイド 8-13 (100円)",
+          "type": "wide",
+          "horses": [
+            8,
+            13
+          ],
+          "stake_yen": 100,
+          "hit": false,
+          "finish_match": false,
+          "return_yen": 0,
+          "payout_per_100": null
+        },
+        {
+          "label": "3連単 8→13→10 (100円)",
+          "type": "trifecta",
+          "horses": [
+            8,
+            13,
+            10
+          ],
+          "stake_yen": 100,
+          "hit": false,
+          "finish_match": false,
+          "return_yen": 0,
+          "payout_per_100": null
+        }
+      ],
+      "settlement_status": "払戻確認済み・精算完了",
+      "payout_confirmed": true,
       "is_recommended": true,
       "is_tomorrow": false,
       "race_confidence_score": 89.1,
@@ -29144,7 +29280,12 @@
           8
         ]
       ],
-      "occult_settlement": null,
+      "occult_settlement": {
+        "hit": false,
+        "return_yen": 0,
+        "payout_per_100": null,
+        "payout_missing": false
+      },
       "trifecta_challenge": {
         "p1": [
           [
@@ -29228,7 +29369,29 @@
           ]
         ]
       },
-      "trifecta_challenge_settlement": null,
+      "trifecta_challenge_settlement": {
+        "p1": {
+          "tickets": 6,
+          "hit": false,
+          "return_yen": 0,
+          "payout_per_100": null,
+          "payout_missing": false
+        },
+        "p2": {
+          "tickets": 3,
+          "hit": false,
+          "return_yen": 0,
+          "payout_per_100": null,
+          "payout_missing": false
+        },
+        "p3": {
+          "tickets": 6,
+          "hit": false,
+          "return_yen": 0,
+          "payout_per_100": null,
+          "payout_missing": false
+        }
+      },
       "kind_pattern_shadow": [
         {
           "pattern_type": "B",
@@ -29293,7 +29456,99 @@
           "variant": "jra_large_realloc"
         }
       ],
-      "kind_pattern_shadow_settlement": null,
+      "kind_pattern_shadow_settlement": {
+        "settlement_complete": true,
+        "all_bet_return": 1580,
+        "race_profit": 80,
+        "settled_lines": [
+          {
+            "label": "単勝 8 (200円)",
+            "type": "win",
+            "horses": [
+              8
+            ],
+            "stake_yen": 200,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 260,
+            "payout_per_100": 130
+          },
+          {
+            "label": "馬連 8-10 (400円)",
+            "type": "quinella",
+            "horses": [
+              8,
+              10
+            ],
+            "stake_yen": 400,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 1320,
+            "payout_per_100": 330
+          },
+          {
+            "label": "馬連 8-5 (400円)",
+            "type": "quinella",
+            "horses": [
+              8,
+              5
+            ],
+            "stake_yen": 400,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "ワイド 8-13 (400円)",
+            "type": "wide",
+            "horses": [
+              8,
+              13
+            ],
+            "stake_yen": 400,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連単 8→13→10 (100円)",
+            "type": "trifecta",
+            "horses": [
+              8,
+              13,
+              10
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          }
+        ],
+        "win_hit": true,
+        "win_return": 260,
+        "settlement_status": "払戻確認済み・精算完了",
+        "result_finishes": [
+          8,
+          10,
+          11,
+          6,
+          12,
+          7,
+          1,
+          14,
+          15,
+          13,
+          2,
+          3,
+          4,
+          9,
+          5
+        ],
+        "payout_confirmed": true
+      },
       "alloc_d": [
         {
           "pattern_type": "B",
@@ -29378,7 +29633,127 @@
           "note": "v34.19 配分D shadow。現行A/Bと同一の買い目・同額で配分のみ変更した対照案。計測専用で実購入禁止。"
         }
       ],
-      "alloc_d_settlement": null,
+      "alloc_d_settlement": {
+        "settlement_complete": true,
+        "all_bet_return": 1580,
+        "race_profit": 80,
+        "settled_lines": [
+          {
+            "label": "単勝 8 (200円)",
+            "type": "win",
+            "horses": [
+              8
+            ],
+            "stake_yen": 200,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 260,
+            "payout_per_100": 130
+          },
+          {
+            "label": "馬連 8-10 (400円)",
+            "type": "quinella",
+            "horses": [
+              8,
+              10
+            ],
+            "stake_yen": 400,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 1320,
+            "payout_per_100": 330
+          },
+          {
+            "label": "馬連 5-8 (400円)",
+            "type": "quinella",
+            "horses": [
+              5,
+              8
+            ],
+            "stake_yen": 400,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 5-8-10 (200円)",
+            "type": "trio",
+            "horses": [
+              5,
+              8,
+              10
+            ],
+            "stake_yen": 200,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 8-10-13 (100円)",
+            "type": "trio",
+            "horses": [
+              8,
+              10,
+              13
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "ワイド 8-13 (100円)",
+            "type": "wide",
+            "horses": [
+              8,
+              13
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連単 8→13→10 (100円)",
+            "type": "trifecta",
+            "horses": [
+              8,
+              13,
+              10
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          }
+        ],
+        "win_hit": true,
+        "win_return": 260,
+        "settlement_status": "払戻確認済み・精算完了",
+        "result_finishes": [
+          8,
+          10,
+          11,
+          6,
+          12,
+          7,
+          1,
+          14,
+          15,
+          13,
+          2,
+          3,
+          4,
+          9,
+          5
+        ],
+        "payout_confirmed": true
+      },
       "stake_shadow": [
         {
           "pattern_type": "B",
@@ -29465,7 +29840,127 @@
           "note": "v34.20 金額の強弱 shadow。現行A/Bと同一の買い目・同一配分比率で、総額だけをグレード×種別で段階化した対照案。計測専用で実購入禁止。"
         }
       ],
-      "stake_shadow_settlement": null,
+      "stake_shadow_settlement": {
+        "settlement_complete": true,
+        "all_bet_return": 920,
+        "race_profit": -580,
+        "settled_lines": [
+          {
+            "label": "単勝 8 (200円)",
+            "type": "win",
+            "horses": [
+              8
+            ],
+            "stake_yen": 200,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 260,
+            "payout_per_100": 130
+          },
+          {
+            "label": "馬連 8-10 (200円)",
+            "type": "quinella",
+            "horses": [
+              8,
+              10
+            ],
+            "stake_yen": 200,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 660,
+            "payout_per_100": 330
+          },
+          {
+            "label": "馬連 5-8 (300円)",
+            "type": "quinella",
+            "horses": [
+              5,
+              8
+            ],
+            "stake_yen": 300,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 5-8-10 (400円)",
+            "type": "trio",
+            "horses": [
+              5,
+              8,
+              10
+            ],
+            "stake_yen": 400,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 8-10-13 (200円)",
+            "type": "trio",
+            "horses": [
+              8,
+              10,
+              13
+            ],
+            "stake_yen": 200,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "ワイド 8-13 (100円)",
+            "type": "wide",
+            "horses": [
+              8,
+              13
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連単 8→13→10 (100円)",
+            "type": "trifecta",
+            "horses": [
+              8,
+              13,
+              10
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          }
+        ],
+        "win_hit": true,
+        "win_return": 260,
+        "settlement_status": "払戻確認済み・精算完了",
+        "result_finishes": [
+          8,
+          10,
+          11,
+          6,
+          12,
+          7,
+          1,
+          14,
+          15,
+          13,
+          2,
+          3,
+          4,
+          9,
+          5
+        ],
+        "payout_confirmed": true
+      },
       "hybrid_shadow_tickets": [
         {
           "pattern_type": "B",
@@ -29601,7 +30096,127 @@
         ],
         "reason": null
       },
-      "hybrid_shadow_settlement": null,
+      "hybrid_shadow_settlement": {
+        "settlement_complete": true,
+        "all_bet_return": 260,
+        "race_profit": -1240,
+        "settled_lines": [
+          {
+            "label": "単勝 8 (200円)",
+            "type": "win",
+            "horses": [
+              8
+            ],
+            "stake_yen": 200,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 260,
+            "payout_per_100": 130
+          },
+          {
+            "label": "馬連 1-8 (200円)",
+            "type": "quinella",
+            "horses": [
+              1,
+              8
+            ],
+            "stake_yen": 200,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "馬連 5-8 (300円)",
+            "type": "quinella",
+            "horses": [
+              5,
+              8
+            ],
+            "stake_yen": 300,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 1-5-8 (400円)",
+            "type": "trio",
+            "horses": [
+              1,
+              5,
+              8
+            ],
+            "stake_yen": 400,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 1-7-8 (200円)",
+            "type": "trio",
+            "horses": [
+              1,
+              7,
+              8
+            ],
+            "stake_yen": 200,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "ワイド 7-8 (100円)",
+            "type": "wide",
+            "horses": [
+              7,
+              8
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連単 8→7→1 (100円)",
+            "type": "trifecta",
+            "horses": [
+              8,
+              7,
+              1
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          }
+        ],
+        "win_hit": true,
+        "win_return": 260,
+        "settlement_status": "払戻確認済み・精算完了",
+        "result_finishes": [
+          8,
+          10,
+          11,
+          6,
+          12,
+          7,
+          1,
+          14,
+          15,
+          13,
+          2,
+          3,
+          4,
+          9,
+          5
+        ],
+        "payout_confirmed": true
+      },
       "phase1_sel_tickets": {
         "B": [
           {
@@ -29772,7 +30387,250 @@
           }
         ]
       },
-      "phase1_sel_settlement": null,
+      "phase1_sel_settlement": {
+        "B": {
+          "settlement_complete": true,
+          "all_bet_return": 260,
+          "race_profit": -1240,
+          "settled_lines": [
+            {
+              "label": "単勝 8 (200円)",
+              "type": "win",
+              "horses": [
+                8
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 260,
+              "payout_per_100": 130
+            },
+            {
+              "label": "馬連 1-8 (200円)",
+              "type": "quinella",
+              "horses": [
+                1,
+                8
+              ],
+              "stake_yen": 200,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "馬連 5-8 (300円)",
+              "type": "quinella",
+              "horses": [
+                5,
+                8
+              ],
+              "stake_yen": 300,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 1-5-8 (400円)",
+              "type": "trio",
+              "horses": [
+                1,
+                5,
+                8
+              ],
+              "stake_yen": 400,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 1-7-8 (200円)",
+              "type": "trio",
+              "horses": [
+                1,
+                7,
+                8
+              ],
+              "stake_yen": 200,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "ワイド 7-8 (100円)",
+              "type": "wide",
+              "horses": [
+                7,
+                8
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連単 8→7→1 (100円)",
+              "type": "trifecta",
+              "horses": [
+                8,
+                7,
+                1
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            }
+          ],
+          "win_hit": true,
+          "win_return": 260,
+          "settlement_status": "払戻確認済み・精算完了",
+          "result_finishes": [
+            8,
+            10,
+            11,
+            6,
+            12,
+            7,
+            1,
+            14,
+            15,
+            13,
+            2,
+            3,
+            4,
+            9,
+            5
+          ],
+          "payout_confirmed": true
+        },
+        "C": {
+          "settlement_complete": true,
+          "all_bet_return": 920,
+          "race_profit": -580,
+          "settled_lines": [
+            {
+              "label": "単勝 8 (200円)",
+              "type": "win",
+              "horses": [
+                8
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 260,
+              "payout_per_100": 130
+            },
+            {
+              "label": "馬連 8-10 (200円)",
+              "type": "quinella",
+              "horses": [
+                8,
+                10
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 660,
+              "payout_per_100": 330
+            },
+            {
+              "label": "馬連 5-8 (300円)",
+              "type": "quinella",
+              "horses": [
+                5,
+                8
+              ],
+              "stake_yen": 300,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 5-8-10 (400円)",
+              "type": "trio",
+              "horses": [
+                5,
+                8,
+                10
+              ],
+              "stake_yen": 400,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 8-10-13 (200円)",
+              "type": "trio",
+              "horses": [
+                8,
+                10,
+                13
+              ],
+              "stake_yen": 200,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "ワイド 8-13 (100円)",
+              "type": "wide",
+              "horses": [
+                8,
+                13
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連単 8→13→10 (100円)",
+              "type": "trifecta",
+              "horses": [
+                8,
+                13,
+                10
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            }
+          ],
+          "win_hit": true,
+          "win_return": 260,
+          "settlement_status": "払戻確認済み・精算完了",
+          "result_finishes": [
+            8,
+            10,
+            11,
+            6,
+            12,
+            7,
+            1,
+            14,
+            15,
+            13,
+            2,
+            3,
+            4,
+            9,
+            5
+          ],
+          "payout_confirmed": true
+        }
+      },
       "hybrid_features": {
         "time_standards_ver": "2026-11-06T20:24:14.121304+09:00",
         "pedigree_stats_built_at": "2026-11-06T20:34:02.026196+09:00",
@@ -29796,7 +30654,8 @@
       },
       "prediction_status": "未検証の簡易評価。レース評価も的中・利益を保証しない",
       "win_probability_note": "推定勝率は市場スコアと取得できた近走分析を合算して確率化した未校正の参考値。実績による校正は未実施。odds_free_rankはオッズ・人気を除いた参考順位。",
-      "past_form_status": "過去走は馬ページから最大5走を解析。サイト構造によって取得不能な場合があり、未取得を0評価として扱わない。"
+      "past_form_status": "過去走は馬ページから最大5走を解析。サイト構造によって取得不能な場合があり、未取得を0評価として扱わない。",
+      "trio_payout": 1410
     },
     {
       "id": "202605050904",
@@ -671542,7 +672401,7 @@
     "today_races": 59,
     "verified_races": 59,
     "unverified_races": 0,
-    "settled_races": 2,
+    "settled_races": 3,
     "note": "出走頭数未検証のレースは買い目を作成しません。実際の人気とAI予想順位は別項目です。"
   },
   "prediction_notice": "簡易スコアであり、校正済み勝率・的中・利益を保証しません。オッズ未取得時の穴・大穴候補は参考候補であり配当妙味未確認です。着順一致のみで払戻未確認のレースは収支確定しません。",
@@ -673461,7 +674320,7 @@
     "stats": {
       "races_seen": 1883,
       "races_settled": 1180,
-      "races_settled_including_shadow": 1659,
+      "races_settled_including_shadow": 1660,
       "win_bets": 1180,
       "win_hits": 470,
       "total_stake_yen": 1826100,
@@ -673535,15 +674394,15 @@
           }
         },
         "gate_out": {
-          "races": 324,
-          "shadow_stake_yen": 492000,
-          "shadow_return_yen": 265610,
-          "shadow_profit_yen": -226390,
-          "shadow_roi_pct": 54.0,
+          "races": 325,
+          "shadow_stake_yen": 493500,
+          "shadow_return_yen": 267190,
+          "shadow_profit_yen": -226310,
+          "shadow_roi_pct": 54.1,
           "actual_same_races": {
-            "races": 324,
-            "stake_yen": 492000,
-            "return_yen": 277100,
+            "races": 325,
+            "stake_yen": 493500,
+            "return_yen": 278020,
             "roi_pct": 56.3
           }
         },
@@ -673591,16 +674450,16 @@
               }
             },
             "gate_out": {
-              "races": 309,
-              "shadow_stake_yen": 463500,
-              "shadow_return_yen": 242270,
-              "shadow_profit_yen": -221230,
-              "shadow_roi_pct": 52.3,
+              "races": 310,
+              "shadow_stake_yen": 465000,
+              "shadow_return_yen": 243850,
+              "shadow_profit_yen": -221150,
+              "shadow_roi_pct": 52.4,
               "actual_same_races": {
-                "races": 309,
-                "stake_yen": 463500,
-                "return_yen": 255620,
-                "roi_pct": 55.1
+                "races": 310,
+                "stake_yen": 465000,
+                "return_yen": 256540,
+                "roi_pct": 55.2
               }
             }
           }
@@ -673744,35 +674603,35 @@
           "trio_half_races": 12
         },
         "shadow": {
-          "races": 212,
+          "races": 213,
           "as_is": {
-            "races": 212,
-            "hit_races": 56,
-            "hit_rate_pct": 26.4,
-            "stake_yen": 318000,
-            "return_yen": 108610,
-            "profit_yen": -209390,
-            "roi_pct": 34.2
+            "races": 213,
+            "hit_races": 57,
+            "hit_rate_pct": 26.8,
+            "stake_yen": 319500,
+            "return_yen": 109530,
+            "profit_yen": -209970,
+            "roi_pct": 34.3
           },
           "trio_off": {
-            "races": 212,
-            "hit_races": 56,
-            "hit_rate_pct": 26.4,
-            "stake_yen": 190800,
-            "return_yen": 73330,
-            "profit_yen": -117470,
-            "roi_pct": 38.4
+            "races": 213,
+            "hit_races": 57,
+            "hit_rate_pct": 26.8,
+            "stake_yen": 191700,
+            "return_yen": 74250,
+            "profit_yen": -117450,
+            "roi_pct": 38.7
           },
           "trio_half": {
-            "races": 212,
-            "hit_races": 56,
-            "hit_rate_pct": 26.4,
-            "stake_yen": 245800,
-            "return_yen": 87450,
-            "profit_yen": -158350,
-            "roi_pct": 35.6
+            "races": 213,
+            "hit_races": 57,
+            "hit_rate_pct": 26.8,
+            "stake_yen": 247100,
+            "return_yen": 88370,
+            "profit_yen": -158730,
+            "roi_pct": 35.8
           },
-          "trio_half_races": 212
+          "trio_half_races": 213
         },
         "note": "中央×13頭以上の精算レースで、3連複を外す/絞る構成を測る shadow 計測。本番配分・選定には使用していない。現行ゲートは13頭以上を常にゲート外にするため、本精算トラックはゲート前（〜2026-10-31）の再構成分のみで、前方標本はゲート外（shadow）トラックに貯まる。軸/穴の判定は frozen_prediction.top5 上位3頭の集合との一致による。trio_half は判定できたレースのみ集計。"
       },
@@ -673978,22 +674837,22 @@
         ]
       },
       "shadow": {
-        "races": 479,
-        "hit_races": 220,
-        "hit_rate_pct": 45.9,
-        "stake_yen": 728100,
-        "return_yen": 389960,
-        "profit_yen": -338140,
+        "races": 480,
+        "hit_races": 221,
+        "hit_rate_pct": 46.0,
+        "stake_yen": 729600,
+        "return_yen": 390880,
+        "profit_yen": -338720,
         "roi_pct": 53.6,
         "by_reason": {
           "13頭以上": {
-            "races": 284,
-            "hit_races": 96,
-            "hit_rate_pct": 33.8,
-            "stake_yen": 426800,
-            "return_yen": 170690,
-            "profit_yen": -256110,
-            "roi_pct": 40.0
+            "races": 285,
+            "hit_races": 97,
+            "hit_rate_pct": 34.0,
+            "stake_yen": 428300,
+            "return_yen": 171610,
+            "profit_yen": -256690,
+            "roi_pct": 40.1
           },
           "信頼度100以上": {
             "races": 217,
@@ -674017,15 +674876,15 @@
               "roi_pct": 75.5
             },
             "shadow": {
-              "races": 266,
-              "stake_yen": 406600,
-              "return_yen": 270900,
+              "races": 267,
+              "stake_yen": 408100,
+              "return_yen": 271820,
               "roi_pct": 66.6
             },
             "all": {
-              "races": 1161,
-              "stake_yen": 1776500,
-              "return_yen": 1304600,
+              "races": 1162,
+              "stake_yen": 1778000,
+              "return_yen": 1305520,
               "roi_pct": 73.4
             }
           },
@@ -674119,15 +674978,15 @@
               "roi_pct": 72.8
             },
             "shadow": {
-              "races": 147,
-              "stake_yen": 226500,
-              "return_yen": 185140,
-              "roi_pct": 81.7
+              "races": 148,
+              "stake_yen": 228000,
+              "return_yen": 186060,
+              "roi_pct": 81.6
             },
             "all": {
-              "races": 647,
-              "stake_yen": 999900,
-              "return_yen": 748230,
+              "races": 648,
+              "stake_yen": 1001400,
+              "return_yen": 749150,
               "roi_pct": 74.8
             }
           },
@@ -674258,98 +675117,98 @@
         {
           "num": 1,
           "wins": 135,
-          "expected": 154.09,
+          "expected": 154.15,
           "sigma": -1.54
         },
         {
           "num": 2,
           "wins": 139,
-          "expected": 154.09,
+          "expected": 154.15,
           "sigma": -1.22
         },
         {
           "num": 3,
           "wins": 150,
-          "expected": 154.09,
+          "expected": 154.15,
           "sigma": -0.33
         },
         {
           "num": 4,
           "wins": 126,
-          "expected": 154.09,
-          "sigma": -2.26
+          "expected": 154.15,
+          "sigma": -2.27
         },
         {
           "num": 5,
           "wins": 139,
-          "expected": 154.09,
+          "expected": 154.15,
           "sigma": -1.22
         },
         {
           "num": 6,
           "wins": 140,
-          "expected": 153.09,
+          "expected": 153.15,
           "sigma": -1.06
         },
         {
           "num": 7,
           "wins": 148,
-          "expected": 150.59,
-          "sigma": -0.21
+          "expected": 150.65,
+          "sigma": -0.22
         },
         {
           "num": 8,
-          "wins": 168,
-          "expected": 145.02,
-          "sigma": 1.91
+          "wins": 169,
+          "expected": 145.08,
+          "sigma": 1.99
         },
         {
           "num": 9,
           "wins": 135,
-          "expected": 134.14,
+          "expected": 134.2,
           "sigma": 0.07
         },
         {
           "num": 10,
           "wins": 142,
-          "expected": 114.48,
+          "expected": 114.54,
           "sigma": 2.57
         },
         {
           "num": 11,
           "wins": 88,
-          "expected": 75.08,
-          "sigma": 1.49
+          "expected": 75.14,
+          "sigma": 1.48
         },
         {
           "num": 12,
           "wins": 82,
-          "expected": 54.89,
-          "sigma": 3.66
+          "expected": 54.96,
+          "sigma": 3.65
         },
         {
           "num": 13,
           "wins": 19,
-          "expected": 21.64,
-          "sigma": -0.57
+          "expected": 21.71,
+          "sigma": -0.58
         },
         {
           "num": 14,
           "wins": 16,
-          "expected": 17.34,
-          "sigma": -0.32
+          "expected": 17.4,
+          "sigma": -0.34
         },
         {
           "num": 15,
           "wins": 20,
-          "expected": 11.12,
-          "sigma": 2.66
+          "expected": 11.18,
+          "sigma": 2.64
         },
         {
           "num": 16,
           "wins": 10,
-          "expected": 7.99,
-          "sigma": 0.71
+          "expected": 8.05,
+          "sigma": 0.69
         },
         {
           "num": 17,
@@ -674375,12 +675234,12 @@
           }
         },
         "東京|午前": {
-          "races": 39,
+          "races": 40,
           "best": {
             "num": 8,
-            "wins": 5,
-            "expected": 2.86,
-            "sigma": 1.26
+            "wins": 6,
+            "expected": 2.92,
+            "sigma": 1.8
           }
         },
         "盛岡|午前": {
@@ -674679,12 +675538,12 @@
         }
       },
       "occult_track": {
-        "races": 986,
+        "races": 987,
         "hits": 15,
         "hit_rate_pct": 1.5,
-        "cost": 197200,
+        "cost": 197400,
         "return": 73090,
-        "roi_pct": 37.1,
+        "roi_pct": 37.0,
         "note": "オカルト注目馬を1着固定にした3連単2点（各100円）だけを追う別枠計測（夢枠とは独立）。払戻未確認のレースは収支集計から除外。34.10生成分から計測開始。"
       },
       "trifecta_challenge": {
@@ -674909,20 +675768,20 @@
           }
         },
         "shadow": {
-          "races_with_features": 324,
-          "top5_horses_with_time_index": 1039,
-          "top5_horses_with_sire_score": 1050,
+          "races_with_features": 325,
+          "top5_horses_with_time_index": 1044,
+          "top5_horses_with_sire_score": 1054,
           "time_index_samples_dist": {
-            "3": 53,
+            "3": 54,
             "5": 774,
-            "4": 83,
-            "1": 68,
-            "2": 61
+            "4": 84,
+            "1": 69,
+            "2": 63
           },
           "field_time_best": {
-            "horses": 281,
-            "win_rate_pct": 24.6,
-            "top3_rate_pct": 46.3
+            "horses": 282,
+            "win_rate_pct": 24.5,
+            "top3_rate_pct": 46.1
           },
           "field_time_best_by_rank1_agreement": {
             "agree": {
@@ -674931,42 +675790,42 @@
               "top3_rate_pct": 80.6
             },
             "disagree": {
-              "horses": 214,
-              "win_rate_pct": 15.0,
-              "top3_rate_pct": 35.5
+              "horses": 215,
+              "win_rate_pct": 14.9,
+              "top3_rate_pct": 35.3
             }
           },
           "top5_time_leader": {
-            "horses": 225,
-            "win_rate_pct": 25.8,
-            "top3_rate_pct": 52.4
+            "horses": 226,
+            "win_rate_pct": 25.7,
+            "top3_rate_pct": 52.2
           },
           "sire_score_top3_in_top5": {
-            "horses": 771,
+            "horses": 774,
             "win_rate_pct": 14.9,
             "top3_rate_pct": 41.5
           },
           "sire_score_bands": {
             "上位": {
-              "horses": 345,
-              "win_rate_pct": 16.5,
+              "horses": 347,
+              "win_rate_pct": 16.4,
               "top3_rate_pct": 43.8,
-              "win_roi_pct": 75.2,
-              "win_roi_horses": 345
+              "win_roi_pct": 74.7,
+              "win_roi_horses": 347
             },
             "中位": {
-              "horses": 346,
+              "horses": 347,
               "win_rate_pct": 14.7,
-              "top3_rate_pct": 41.3,
-              "win_roi_pct": 65.5,
-              "win_roi_horses": 346
+              "top3_rate_pct": 41.2,
+              "win_roi_pct": 65.3,
+              "win_roi_horses": 347
             },
             "下位": {
-              "horses": 346,
-              "win_rate_pct": 14.2,
-              "top3_rate_pct": 36.1,
-              "win_roi_pct": 83.4,
-              "win_roi_horses": 346
+              "horses": 347,
+              "win_rate_pct": 14.1,
+              "top3_rate_pct": 36.0,
+              "win_roi_pct": 83.2,
+              "win_roi_horses": 347
             },
             "thresholds": {
               "upper_min": 3.09,
@@ -674974,9 +675833,9 @@
             }
           },
           "top5_last3f_leader": {
-            "horses": 223,
-            "win_rate_pct": 27.4,
-            "top3_rate_pct": 48.0
+            "horses": 224,
+            "win_rate_pct": 27.7,
+            "top3_rate_pct": 48.2
           },
           "class_drop_top5": {
             "drop": {
@@ -674985,12 +675844,12 @@
               "top3_rate_pct": 43.2
             },
             "no_drop": {
-              "horses": 605,
+              "horses": 610,
               "win_rate_pct": 16.2,
               "top3_rate_pct": 41.8
             },
             "drop_horses": 44,
-            "no_drop_horses": 605
+            "no_drop_horses": 610
           },
           "by_kind_surface": {
             "中央×不明": {
@@ -675048,21 +675907,21 @@
               }
             },
             "中央×ダート": {
-              "races": 69,
+              "races": 70,
               "field_time_best": {
-                "horses": 53,
-                "win_rate_pct": 13.2,
-                "top3_rate_pct": 26.4
+                "horses": 54,
+                "win_rate_pct": 13.0,
+                "top3_rate_pct": 25.9
               },
               "top5_time_leader": {
-                "horses": 45,
-                "win_rate_pct": 20.0,
-                "top3_rate_pct": 46.7
+                "horses": 46,
+                "win_rate_pct": 19.6,
+                "top3_rate_pct": 45.7
               },
               "top5_last3f_leader": {
-                "horses": 45,
-                "win_rate_pct": 17.8,
-                "top3_rate_pct": 46.7
+                "horses": 46,
+                "win_rate_pct": 19.6,
+                "top3_rate_pct": 47.8
               }
             },
             "中央×芝": {
@@ -675228,46 +676087,46 @@
         },
         "gate_out": {
           "hybrid": {
-            "races": 241,
-            "hit_races": 78,
-            "hit_rate_pct": 32.4,
-            "stake_yen": 373100,
-            "return_yen": 335880,
-            "profit_yen": -37220,
-            "roi_pct": 90.0,
+            "races": 242,
+            "hit_races": 79,
+            "hit_rate_pct": 32.6,
+            "stake_yen": 374600,
+            "return_yen": 336140,
+            "profit_yen": -38460,
+            "roi_pct": 89.7,
             "max_dd_yen": 117690
           },
           "actual_same_races": {
-            "races": 241,
-            "hit_races": 122,
-            "hit_rate_pct": 50.6,
-            "stake_yen": 366700,
-            "return_yen": 224660,
-            "profit_yen": -142040,
+            "races": 242,
+            "hit_races": 123,
+            "hit_rate_pct": 50.8,
+            "stake_yen": 368200,
+            "return_yen": 225580,
+            "profit_yen": -142620,
             "roi_pct": 61.3,
-            "max_dd_yen": 143940
+            "max_dd_yen": 144520
           },
           "by_kind": {
             "中央": {
               "hybrid": {
-                "races": 93,
-                "hit_races": 23,
-                "hit_rate_pct": 24.7,
-                "stake_yen": 141100,
-                "return_yen": 89690,
-                "profit_yen": -51410,
-                "roi_pct": 63.6,
-                "max_dd_yen": 54060
+                "races": 94,
+                "hit_races": 24,
+                "hit_rate_pct": 25.5,
+                "stake_yen": 142600,
+                "return_yen": 89950,
+                "profit_yen": -52650,
+                "roi_pct": 63.1,
+                "max_dd_yen": 55010
               },
               "actual_same_races": {
-                "races": 93,
-                "hit_races": 28,
-                "hit_rate_pct": 30.1,
-                "stake_yen": 139500,
-                "return_yen": 49370,
-                "profit_yen": -90130,
-                "roi_pct": 35.4,
-                "max_dd_yen": 90130
+                "races": 94,
+                "hit_races": 29,
+                "hit_rate_pct": 30.9,
+                "stake_yen": 141000,
+                "return_yen": 50290,
+                "profit_yen": -90710,
+                "roi_pct": 35.7,
+                "max_dd_yen": 90710
               }
             },
             "地方": {
@@ -675315,14 +676174,14 @@
               "max_dd_yen": 35220
             },
             "13頭以上": {
-              "races": 129,
-              "hit_races": 33,
-              "hit_rate_pct": 25.6,
-              "stake_yen": 196700,
-              "return_yen": 98790,
-              "profit_yen": -97910,
-              "roi_pct": 50.2,
-              "max_dd_yen": 97910
+              "races": 130,
+              "hit_races": 34,
+              "hit_rate_pct": 26.2,
+              "stake_yen": 198200,
+              "return_yen": 99050,
+              "profit_yen": -99150,
+              "roi_pct": 50.0,
+              "max_dd_yen": 99150
             },
             "頭数不明": {
               "races": 0
@@ -675330,43 +676189,43 @@
           },
           "by_bet_type": {
             "win": {
-              "lines": 241,
-              "hit_lines": 59,
-              "stake_yen": 56900,
-              "return_yen": 53060,
-              "roi_pct": 93.3,
-              "hit_rate_pct": 24.5
+              "lines": 242,
+              "hit_lines": 60,
+              "stake_yen": 57100,
+              "return_yen": 53320,
+              "roi_pct": 93.4,
+              "hit_rate_pct": 24.8
             },
             "quinella": {
-              "lines": 482,
+              "lines": 484,
               "hit_lines": 26,
-              "stake_yen": 123400,
+              "stake_yen": 123900,
               "return_yen": 87870,
-              "roi_pct": 71.2,
+              "roi_pct": 70.9,
               "hit_rate_pct": 5.4
             },
             "trio": {
-              "lines": 453,
+              "lines": 455,
               "hit_lines": 15,
-              "stake_yen": 144600,
+              "stake_yen": 145200,
               "return_yen": 111160,
-              "roi_pct": 76.9,
+              "roi_pct": 76.6,
               "hit_rate_pct": 3.3
             },
             "wide": {
-              "lines": 270,
+              "lines": 271,
               "hit_lines": 19,
-              "stake_yen": 27000,
+              "stake_yen": 27100,
               "return_yen": 13010,
-              "roi_pct": 48.2,
+              "roi_pct": 48.0,
               "hit_rate_pct": 7.0
             },
             "trifecta": {
-              "lines": 212,
+              "lines": 213,
               "hit_lines": 2,
-              "stake_yen": 21200,
+              "stake_yen": 21300,
               "return_yen": 70780,
-              "roi_pct": 333.9,
+              "roi_pct": 332.3,
               "hit_rate_pct": 0.9
             }
           }
@@ -675417,9 +676276,9 @@
         "samples": {
           "generated_races": 577,
           "settled_comparable_main": 291,
-          "settled_comparable_gate_out": 241,
+          "settled_comparable_gate_out": 242,
           "target": 200,
-          "feature_races_with_features": 949
+          "feature_races_with_features": 950
         },
         "start_date": "2026-11-17",
         "note": "時計指数・血統スコア・クラス評価の統合スコアで選定した shadow 買い目（買い目構造・総額は現行パターンA/Bと同一）。本番の選定・配分には使用していない。市場乖離は主成分に含めず post_odds で観測のみ。判定は結果確定済みの比較可能標本（本精算）が target 件に到達してから、回収率改善幅と最大DDの両面で行う。対象は 2026-11-17 以降の生成分のみ。"
@@ -679188,37 +680047,37 @@
             },
             "forward": {
               "中央全体": {
-                "races": 50,
-                "bet_ineligible_races": 35,
+                "races": 51,
+                "bet_ineligible_races": 36,
                 "agg": {
-                  "races": 50,
-                  "hit_races": 10,
-                  "hit_rate_pct": 20.0,
-                  "stake_yen": 75000,
-                  "return_yen": 18230,
-                  "profit_yen": -56770,
-                  "roi_pct": 24.3,
-                  "max_dd_yen": 61830
+                  "races": 51,
+                  "hit_races": 11,
+                  "hit_rate_pct": 21.6,
+                  "stake_yen": 76500,
+                  "return_yen": 19150,
+                  "profit_yen": -57350,
+                  "roi_pct": 25.0,
+                  "max_dd_yen": 62410
                 },
                 "axis": {
-                  "horses": 49,
-                  "win_rate_pct": 10.2,
-                  "top3_rate_pct": 32.7
+                  "horses": 50,
+                  "win_rate_pct": 12.0,
+                  "top3_rate_pct": 34.0
                 },
                 "by_decision_band": {
                   "A": {
-                    "races": 16,
-                    "hit_races": 6,
-                    "hit_rate_pct": 37.5,
-                    "stake_yen": 24000,
-                    "return_yen": 9900,
-                    "profit_yen": -14100,
-                    "roi_pct": 41.2,
-                    "max_dd_yen": 17960,
+                    "races": 17,
+                    "hit_races": 7,
+                    "hit_rate_pct": 41.2,
+                    "stake_yen": 25500,
+                    "return_yen": 10820,
+                    "profit_yen": -14680,
+                    "roi_pct": 42.4,
+                    "max_dd_yen": 18540,
                     "axis": {
-                      "horses": 16,
-                      "win_rate_pct": 25.0,
-                      "top3_rate_pct": 81.2
+                      "horses": 17,
+                      "win_rate_pct": 29.4,
+                      "top3_rate_pct": 82.4
                     }
                   },
                   "B": {
@@ -679269,43 +680128,43 @@
                 },
                 "excluded_no_decision_odds": 1,
                 "top5_coverage": {
-                  "races": 50,
-                  "mean_top3_share_pct": 54.7,
-                  "full_cover_rate_pct": 10.0
+                  "races": 51,
+                  "mean_top3_share_pct": 54.9,
+                  "full_cover_rate_pct": 9.8
                 },
                 "bet_types": {
                   "quinella": {
-                    "stake_yen": 25000,
-                    "return_yen": 8200,
-                    "roi_pct": 32.8
+                    "stake_yen": 25500,
+                    "return_yen": 8860,
+                    "roi_pct": 34.7
                   },
                   "trifecta": {
-                    "stake_yen": 5000,
+                    "stake_yen": 5100,
                     "return_yen": 0,
                     "roi_pct": 0.0
                   },
                   "trio": {
-                    "stake_yen": 30000,
+                    "stake_yen": 30600,
                     "return_yen": 3880,
-                    "roi_pct": 12.9
+                    "roi_pct": 12.7
                   },
                   "wide": {
-                    "stake_yen": 5000,
+                    "stake_yen": 5100,
                     "return_yen": 3350,
-                    "roi_pct": 67.0
+                    "roi_pct": 65.7
                   },
                   "win": {
-                    "stake_yen": 10000,
-                    "return_yen": 2800,
-                    "roi_pct": 28.0
+                    "stake_yen": 10200,
+                    "return_yen": 3060,
+                    "roi_pct": 30.0
                   }
                 },
                 "races_without_settled_lines": 0,
                 "calibration": {
-                  "races": 49,
-                  "mean_pred": 0.3763,
-                  "actual_top3_rate": 0.3265,
-                  "brier": 0.1695
+                  "races": 50,
+                  "mean_pred": 0.3817,
+                  "actual_top3_rate": 0.34,
+                  "brier": 0.1687
                 }
               },
               "中央芝": {
@@ -679430,37 +680289,37 @@
                 }
               },
               "中央ダート": {
-                "races": 24,
-                "bet_ineligible_races": 16,
+                "races": 25,
+                "bet_ineligible_races": 17,
                 "agg": {
-                  "races": 24,
-                  "hit_races": 6,
-                  "hit_rate_pct": 25.0,
-                  "stake_yen": 36000,
-                  "return_yen": 14200,
-                  "profit_yen": -21800,
-                  "roi_pct": 39.4,
-                  "max_dd_yen": 26860
+                  "races": 25,
+                  "hit_races": 7,
+                  "hit_rate_pct": 28.0,
+                  "stake_yen": 37500,
+                  "return_yen": 15120,
+                  "profit_yen": -22380,
+                  "roi_pct": 40.3,
+                  "max_dd_yen": 27440
                 },
                 "axis": {
-                  "horses": 24,
-                  "win_rate_pct": 8.3,
-                  "top3_rate_pct": 37.5
+                  "horses": 25,
+                  "win_rate_pct": 12.0,
+                  "top3_rate_pct": 40.0
                 },
                 "by_decision_band": {
                   "A": {
-                    "races": 9,
-                    "hit_races": 3,
-                    "hit_rate_pct": 33.3,
-                    "stake_yen": 13500,
-                    "return_yen": 7660,
-                    "profit_yen": -5840,
-                    "roi_pct": 56.7,
-                    "max_dd_yen": 9700,
+                    "races": 10,
+                    "hit_races": 4,
+                    "hit_rate_pct": 40.0,
+                    "stake_yen": 15000,
+                    "return_yen": 8580,
+                    "profit_yen": -6420,
+                    "roi_pct": 57.2,
+                    "max_dd_yen": 10280,
                     "axis": {
-                      "horses": 9,
-                      "win_rate_pct": 22.2,
-                      "top3_rate_pct": 77.8
+                      "horses": 10,
+                      "win_rate_pct": 30.0,
+                      "top3_rate_pct": 80.0
                     }
                   },
                   "B": {
@@ -679511,43 +680370,43 @@
                 },
                 "excluded_no_decision_odds": 0,
                 "top5_coverage": {
-                  "races": 24,
-                  "mean_top3_share_pct": 56.9,
-                  "full_cover_rate_pct": 12.5
+                  "races": 25,
+                  "mean_top3_share_pct": 57.3,
+                  "full_cover_rate_pct": 12.0
                 },
                 "bet_types": {
                   "quinella": {
-                    "stake_yen": 12000,
-                    "return_yen": 6580,
-                    "roi_pct": 54.8
+                    "stake_yen": 12500,
+                    "return_yen": 7240,
+                    "roi_pct": 57.9
                   },
                   "trifecta": {
-                    "stake_yen": 2400,
+                    "stake_yen": 2500,
                     "return_yen": 0,
                     "roi_pct": 0.0
                   },
                   "trio": {
-                    "stake_yen": 14400,
+                    "stake_yen": 15000,
                     "return_yen": 3880,
-                    "roi_pct": 26.9
+                    "roi_pct": 25.9
                   },
                   "wide": {
-                    "stake_yen": 2400,
+                    "stake_yen": 2500,
                     "return_yen": 2420,
-                    "roi_pct": 100.8
+                    "roi_pct": 96.8
                   },
                   "win": {
-                    "stake_yen": 4800,
-                    "return_yen": 1320,
-                    "roi_pct": 27.5
+                    "stake_yen": 5000,
+                    "return_yen": 1580,
+                    "roi_pct": 31.6
                   }
                 },
                 "races_without_settled_lines": 0,
                 "calibration": {
-                  "races": 24,
-                  "mean_pred": 0.4543,
-                  "actual_top3_rate": 0.375,
-                  "brier": 0.1853
+                  "races": 25,
+                  "mean_pred": 0.4618,
+                  "actual_top3_rate": 0.4,
+                  "brier": 0.183
                 }
               },
               "中央種別不明": {
@@ -680694,14 +681553,14 @@
             "target_races_turf": 24,
             "reference_groups": {
               "dirt": {
-                "races": 24,
-                "hit_races": 6,
-                "hit_rate_pct": 25.0,
-                "stake_yen": 36000,
-                "return_yen": 14200,
-                "profit_yen": -21800,
-                "roi_pct": 39.4,
-                "max_dd_yen": 26860
+                "races": 25,
+                "hit_races": 7,
+                "hit_rate_pct": 28.0,
+                "stake_yen": 37500,
+                "return_yen": 15120,
+                "profit_yen": -22380,
+                "roi_pct": 40.3,
+                "max_dd_yen": 27440
               },
               "surface_unknown": {
                 "races": 2,
@@ -681468,16 +682327,16 @@
             "races": 0
           },
           "gate_out": {
-            "races": 145,
+            "races": 146,
             "variant": "jra_large_realloc",
-            "shadow_stake_yen": 217500,
-            "shadow_return_yen": 85860,
-            "shadow_roi_pct": 39.5,
+            "shadow_stake_yen": 219000,
+            "shadow_return_yen": 87440,
+            "shadow_roi_pct": 39.9,
             "actual_same_races": {
-              "races": 145,
-              "stake_yen": 217500,
-              "return_yen": 67550,
-              "roi_pct": 31.1
+              "races": 146,
+              "stake_yen": 219000,
+              "return_yen": 68470,
+              "roi_pct": 31.3
             }
           }
         },
@@ -681563,16 +682422,16 @@
           }
         },
         "all_settled": {
-          "races": 932,
-          "winner_in_top5_rate_pct": 78.4,
+          "races": 933,
+          "winner_in_top5_rate_pct": 78.5,
           "calibrated": {
-            "horses": 4660,
+            "horses": 4665,
             "brier": 0.1197,
             "log_loss": 0.3933
           },
           "uncalibrated": {
-            "horses": 4660,
-            "brier": 0.1192,
+            "horses": 4665,
+            "brier": 0.1193,
             "log_loss": 0.3916
           },
           "calibration_bins": {
@@ -681582,12 +682441,12 @@
               "actual_win_rate_pct": 3.0
             },
             "5-10": {
-              "horses": 1040,
+              "horses": 1042,
               "predicted_mean_pct": 7.6,
               "actual_win_rate_pct": 9.0
             },
             "10-15": {
-              "horses": 1444,
+              "horses": 1446,
               "predicted_mean_pct": 12.7,
               "actual_win_rate_pct": 11.2
             },
@@ -681602,9 +682461,9 @@
               "actual_win_rate_pct": 25.5
             },
             "25-30": {
-              "horses": 182,
+              "horses": 183,
               "predicted_mean_pct": 27.4,
-              "actual_win_rate_pct": 33.5
+              "actual_win_rate_pct": 33.9
             },
             "30+": {
               "horses": 323,
@@ -681728,28 +682587,28 @@
             }
           },
           "中央×ダート": {
-            "races": 88,
-            "winner_in_top5_rate_pct": 60.2,
+            "races": 89,
+            "winner_in_top5_rate_pct": 60.7,
             "calibrated": {
-              "horses": 440,
-              "brier": 0.1043,
-              "log_loss": 0.3613
+              "horses": 445,
+              "brier": 0.1044,
+              "log_loss": 0.3611
             },
             "uncalibrated": {
-              "horses": 440,
-              "brier": 0.105,
-              "log_loss": 0.365
+              "horses": 445,
+              "brier": 0.1054,
+              "log_loss": 0.3655
             },
             "calibration_bins": {
               "5-10": {
-                "horses": 62,
+                "horses": 64,
                 "predicted_mean_pct": 8.8,
-                "actual_win_rate_pct": 6.5
+                "actual_win_rate_pct": 6.2
               },
               "10-15": {
-                "horses": 268,
+                "horses": 270,
                 "predicted_mean_pct": 12.6,
-                "actual_win_rate_pct": 11.2
+                "actual_win_rate_pct": 11.1
               },
               "15-20": {
                 "horses": 92,
@@ -681762,9 +682621,9 @@
                 "actual_win_rate_pct": 31.2
               },
               "25-30": {
-                "horses": 2,
-                "predicted_mean_pct": 29.1,
-                "actual_win_rate_pct": 50.0
+                "horses": 3,
+                "predicted_mean_pct": 28.3,
+                "actual_win_rate_pct": 66.7
               }
             }
           },
@@ -681919,17 +682778,17 @@
             }
           },
           "13頭以上": {
-            "races": 198,
-            "winner_in_top5_rate_pct": 67.2,
+            "races": 199,
+            "winner_in_top5_rate_pct": 67.3,
             "calibrated": {
-              "horses": 990,
-              "brier": 0.1101,
-              "log_loss": 0.3744
+              "horses": 995,
+              "brier": 0.1102,
+              "log_loss": 0.3742
             },
             "uncalibrated": {
-              "horses": 990,
-              "brier": 0.11,
-              "log_loss": 0.3736
+              "horses": 995,
+              "brier": 0.1102,
+              "log_loss": 0.3738
             },
             "calibration_bins": {
               "0-5": {
@@ -681938,12 +682797,12 @@
                 "actual_win_rate_pct": 8.3
               },
               "5-10": {
-                "horses": 191,
+                "horses": 193,
                 "predicted_mean_pct": 8.1,
-                "actual_win_rate_pct": 10.5
+                "actual_win_rate_pct": 10.4
               },
               "10-15": {
-                "horses": 545,
+                "horses": 547,
                 "predicted_mean_pct": 12.4,
                 "actual_win_rate_pct": 9.7
               },
@@ -681958,9 +682817,9 @@
                 "actual_win_rate_pct": 35.6
               },
               "25-30": {
-                "horses": 15,
-                "predicted_mean_pct": 27.9,
-                "actual_win_rate_pct": 40.0
+                "horses": 16,
+                "predicted_mean_pct": 27.8,
+                "actual_win_rate_pct": 43.8
               },
               "30+": {
                 "horses": 17,
@@ -681975,6 +682834,2449 @@
       "accounting_note": "払戻確認済みの精算済みレースのみ集計。単勝と全券種の集計対象・金額は別管理。着順一致のみで払戻未確認のレースは回収率から除外。パターンA=上位評価中心 / パターンB=穴候補含む。v34.5: ベット対象ゲート外のレースは本集計から除き shadow に別集計。post_odds はオッズ判明後の参考分析で、選定には使用していない。"
     },
     "history": [
+      {
+        "race_id": "202605050903",
+        "date": "2026-11-30",
+        "kind": "中央",
+        "course": "東京",
+        "race_no": 3,
+        "post_time": "10:50",
+        "name": "2歳未勝利",
+        "cost": 1500,
+        "surface": "ダート",
+        "distance_m": 1600,
+        "engine_version": "BAGEN_34.23_EXPERT",
+        "going": "未取得",
+        "weather": "未取得",
+        "pattern_type": "B",
+        "race_grade": "データ不足・様子見",
+        "is_recommended": true,
+        "race_confidence_score": 89.1,
+        "is_finished": true,
+        "win_hit": true,
+        "win_return": 260,
+        "race_profit": -580,
+        "all_bet_return": 920,
+        "settlement_complete": true,
+        "settlement_status": "払戻確認済み・精算完了",
+        "payout_confirmed": true,
+        "settled_lines": [
+          {
+            "label": "単勝 8 (200円)",
+            "type": "win",
+            "horses": [
+              8
+            ],
+            "stake_yen": 200,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 260,
+            "payout_per_100": 130
+          },
+          {
+            "label": "馬連 8-10 (200円)",
+            "type": "quinella",
+            "horses": [
+              8,
+              10
+            ],
+            "stake_yen": 200,
+            "hit": true,
+            "finish_match": true,
+            "return_yen": 660,
+            "payout_per_100": 330
+          },
+          {
+            "label": "馬連 5-8 (300円)",
+            "type": "quinella",
+            "horses": [
+              5,
+              8
+            ],
+            "stake_yen": 300,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 5-8-10 (400円)",
+            "type": "trio",
+            "horses": [
+              5,
+              8,
+              10
+            ],
+            "stake_yen": 400,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連複 8-10-13 (200円)",
+            "type": "trio",
+            "horses": [
+              8,
+              10,
+              13
+            ],
+            "stake_yen": 200,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "ワイド 8-13 (100円)",
+            "type": "wide",
+            "horses": [
+              8,
+              13
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          },
+          {
+            "label": "3連単 8→13→10 (100円)",
+            "type": "trifecta",
+            "horses": [
+              8,
+              13,
+              10
+            ],
+            "stake_yen": 100,
+            "hit": false,
+            "finish_match": false,
+            "return_yen": 0,
+            "payout_per_100": null
+          }
+        ],
+        "result_finishes": [
+          8,
+          10,
+          11,
+          6,
+          12,
+          7,
+          1,
+          14,
+          15,
+          13,
+          2,
+          3,
+          4,
+          9,
+          5
+        ],
+        "updated_at": "2026-11-30T11:31:05.384421+09:00",
+        "frozen_prediction": {
+          "top5": [
+            {
+              "horse_no": 8,
+              "name": "サトノフルーク",
+              "score": 6.59,
+              "odds": 1.4,
+              "rank": 1,
+              "horse_id": "2024108279",
+              "sire": "Flightline",
+              "damsire": "Giant's Causeway",
+              "time_index_best": 44.4,
+              "time_index_med": 42.8,
+              "time_index_samples": 2,
+              "time_index_std_level": 1,
+              "last3f_dev": 0.39999999999999997,
+              "sire_score": null,
+              "sire_score_win": null,
+              "sire_score_n": 0,
+              "damsire_score": -2.61,
+              "prev_class_rank": 1,
+              "prev_class_label": "未勝利",
+              "peak_class_rank": 1,
+              "today_class_rank": 1,
+              "class_drop": false
+            },
+            {
+              "horse_no": 5,
+              "name": "アオイノリプー",
+              "score": 0.48,
+              "odds": 16.2,
+              "rank": 2,
+              "horse_id": "2024100715",
+              "sire": "サートゥルナーリア",
+              "damsire": "ディープインパクト",
+              "time_index_best": 45.1,
+              "time_index_med": 28.0,
+              "time_index_samples": 4,
+              "time_index_std_level": 1,
+              "last3f_dev": -0.65,
+              "sire_score": 8.72,
+              "sire_score_win": 4.37,
+              "sire_score_n": 11,
+              "damsire_score": 4.9,
+              "prev_class_rank": 1,
+              "prev_class_label": "未勝利",
+              "peak_class_rank": 1,
+              "today_class_rank": 1,
+              "class_drop": false
+            },
+            {
+              "horse_no": 10,
+              "name": "ポッドコーディア",
+              "score": 0.31,
+              "odds": 7.9,
+              "rank": 3,
+              "horse_id": "2024105931",
+              "sire": "コントレイル",
+              "damsire": "Doyen",
+              "time_index_best": 30.5,
+              "time_index_med": 30.5,
+              "time_index_samples": 1,
+              "time_index_std_level": 1,
+              "last3f_dev": 0.0,
+              "sire_score": 4.71,
+              "sire_score_win": 2.25,
+              "sire_score_n": 10,
+              "damsire_score": null,
+              "prev_class_rank": 0,
+              "prev_class_label": "新馬",
+              "peak_class_rank": 0,
+              "today_class_rank": 1,
+              "class_drop": false
+            },
+            {
+              "horse_no": 13,
+              "name": "ハリケンライズ",
+              "score": -0.89,
+              "odds": 57.2,
+              "rank": 4,
+              "horse_id": "2024104323",
+              "sire": "モーリス",
+              "damsire": "マンハッタンカフェ",
+              "time_index_best": 24.0,
+              "time_index_med": 23.0,
+              "time_index_samples": 2,
+              "time_index_std_level": 1,
+              "last3f_dev": -1.75,
+              "sire_score": -1.94,
+              "sire_score_win": -0.8,
+              "sire_score_n": 12,
+              "damsire_score": -0.78,
+              "prev_class_rank": 1,
+              "prev_class_label": "未勝利",
+              "peak_class_rank": 1,
+              "today_class_rank": 1,
+              "class_drop": false
+            },
+            {
+              "horse_no": 2,
+              "name": "タイセイアドーレ",
+              "score": -0.92,
+              "odds": 26.8,
+              "rank": 5,
+              "horse_id": "2024104822",
+              "sire": "アメリカンペイトリオット",
+              "damsire": "マンハッタンカフェ",
+              "time_index_best": 40.6,
+              "time_index_med": 30.0,
+              "time_index_samples": 3,
+              "time_index_std_level": 3,
+              "last3f_dev": -0.6,
+              "sire_score": -6.73,
+              "sire_score_win": -3.65,
+              "sire_score_n": 28,
+              "damsire_score": -0.78,
+              "prev_class_rank": 1,
+              "prev_class_label": "未勝利",
+              "peak_class_rank": 1,
+              "today_class_rank": 1,
+              "class_drop": false
+            }
+          ],
+          "tickets": {
+            "pattern_type": "B",
+            "pattern": "パターンB（参考穴候補を含む紙上買い目）",
+            "cost_yen": 1500,
+            "lines": [
+              "単勝 8 (200円)",
+              "馬連 5-8 (200円)",
+              "馬連 8-10 (300円)",
+              "3連複 5-8-10 (400円)",
+              "3連複 5-8-13 (200円)",
+              "ワイド 8-13 (100円)",
+              "3連単 8→13→5 (100円)"
+            ],
+            "line_items": [
+              {
+                "type": "win",
+                "horses": [
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "単勝 8 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  5,
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "馬連 5-8 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  8,
+                  10
+                ],
+                "stake_yen": 300,
+                "label": "馬連 8-10 (300円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  5,
+                  8,
+                  10
+                ],
+                "stake_yen": 400,
+                "label": "3連複 5-8-10 (400円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  5,
+                  8,
+                  13
+                ],
+                "stake_yen": 200,
+                "label": "3連複 5-8-13 (200円)"
+              },
+              {
+                "type": "wide",
+                "horses": [
+                  8,
+                  13
+                ],
+                "stake_yen": 100,
+                "label": "ワイド 8-13 (100円)"
+              },
+              {
+                "type": "trifecta",
+                "horses": [
+                  8,
+                  13,
+                  5
+                ],
+                "stake_yen": 100,
+                "label": "3連単 8→13→5 (100円)"
+              }
+            ],
+            "note": "オッズ未取得時は配当妙味を評価していない。実購入禁止・利益保証なし。"
+          },
+          "prediction_status": "未検証の簡易評価。レース評価も的中・利益を保証しない",
+          "all_horses": [
+            {
+              "horse_no": 8,
+              "name": "サトノフルーク",
+              "horse_id": "2024108279",
+              "rank": 1,
+              "score": 6.59,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": 6.59,
+              "market_score": 0.0,
+              "odds_free_rank": 1,
+              "odds": 1.4,
+              "popularity": 1,
+              "running_style": "先行",
+              "sire": "Flightline",
+              "damsire": "Giant's Causeway",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 17.39,
+              "calibrated_win_probability_pct": 26.61,
+              "calibrated_place_probability_pct": 49.0,
+              "calibrated_show_probability_pct": 63.0
+            },
+            {
+              "horse_no": 5,
+              "name": "アオイノリプー",
+              "horse_id": "2024100715",
+              "rank": 2,
+              "score": 0.48,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": 0.48,
+              "market_score": 0.0,
+              "odds_free_rank": 2,
+              "odds": 16.2,
+              "popularity": 4,
+              "running_style": "差し",
+              "sire": "サートゥルナーリア",
+              "damsire": "ディープインパクト",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 8.1,
+              "calibrated_win_probability_pct": 10.41,
+              "calibrated_place_probability_pct": 38.1,
+              "calibrated_show_probability_pct": 50.6
+            },
+            {
+              "horse_no": 10,
+              "name": "ポッドコーディア",
+              "horse_id": "2024105931",
+              "rank": 3,
+              "score": 0.31,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": 0.31,
+              "market_score": 0.0,
+              "odds_free_rank": 3,
+              "odds": 7.9,
+              "popularity": 2,
+              "running_style": "先行",
+              "sire": "コントレイル",
+              "damsire": "Doyen",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 7.93,
+              "calibrated_win_probability_pct": 10.14,
+              "calibrated_place_probability_pct": 26.5,
+              "calibrated_show_probability_pct": 40.7
+            },
+            {
+              "horse_no": 13,
+              "name": "ハリケンライズ",
+              "horse_id": "2024104323",
+              "rank": 4,
+              "score": -0.89,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -0.89,
+              "market_score": 0.0,
+              "odds_free_rank": 4,
+              "odds": 57.2,
+              "popularity": 11,
+              "running_style": "差し",
+              "sire": "モーリス",
+              "damsire": "マンハッタンカフェ",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 6.83,
+              "calibrated_win_probability_pct": 8.44,
+              "calibrated_place_probability_pct": 21.0,
+              "calibrated_show_probability_pct": 35.1
+            },
+            {
+              "horse_no": 2,
+              "name": "タイセイアドーレ",
+              "horse_id": "2024104822",
+              "rank": 5,
+              "score": -0.92,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -0.92,
+              "market_score": 0.0,
+              "odds_free_rank": 5,
+              "odds": 26.8,
+              "popularity": 9,
+              "running_style": "先行",
+              "sire": "アメリカンペイトリオット",
+              "damsire": "マンハッタンカフェ",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 6.8,
+              "calibrated_win_probability_pct": 8.4,
+              "calibrated_place_probability_pct": 17.4,
+              "calibrated_show_probability_pct": 28.8
+            },
+            {
+              "horse_no": 7,
+              "name": "シャインフォード",
+              "horse_id": "2024101381",
+              "rank": 6,
+              "score": -0.94,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -0.94,
+              "market_score": 0.0,
+              "odds_free_rank": 6,
+              "odds": 12.9,
+              "popularity": 3,
+              "running_style": "差し",
+              "sire": "ミッキーアイル",
+              "damsire": "クロフネ",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 6.78,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 1,
+              "name": "ラマナス",
+              "horse_id": "2024102968",
+              "rank": 7,
+              "score": -1.85,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -1.85,
+              "market_score": 0.0,
+              "odds_free_rank": 7,
+              "odds": 21.8,
+              "popularity": 6,
+              "running_style": "追込",
+              "sire": "ルヴァンスレーヴ",
+              "damsire": "キングカメハメハ",
+              "pedigree_bonus": 1.0,
+              "pedigree_bonus_kind": "dirt",
+              "estimated_win_probability_pct": 6.06,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 9,
+              "name": "クリアストライク",
+              "horse_id": "2024110011",
+              "rank": 8,
+              "score": -2.11,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -2.11,
+              "market_score": 0.0,
+              "odds_free_rank": 8,
+              "odds": 25.9,
+              "popularity": 8,
+              "running_style": "先行",
+              "sire": "Mehmas",
+              "damsire": "Anjaal",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 5.86,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 15,
+              "name": "オメガダフネ",
+              "horse_id": "2024104092",
+              "rank": 9,
+              "score": -2.26,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -2.26,
+              "market_score": 0.0,
+              "odds_free_rank": 9,
+              "odds": 81.0,
+              "popularity": 13,
+              "running_style": "追込",
+              "sire": "マテラスカイ",
+              "damsire": "ハーツクライ",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 5.75,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 11,
+              "name": "アイアムスグレモノ",
+              "horse_id": "2024101772",
+              "rank": 10,
+              "score": -2.95,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -2.95,
+              "market_score": 0.0,
+              "odds_free_rank": 10,
+              "odds": 24.0,
+              "popularity": 7,
+              "running_style": "差し",
+              "sire": "キタサンブラック",
+              "damsire": "Into Mischief",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 5.28,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 6,
+              "name": "ヴィラン",
+              "horse_id": "2024101362",
+              "rank": 11,
+              "score": -3.32,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -3.32,
+              "market_score": 0.0,
+              "odds_free_rank": 11,
+              "odds": 21.6,
+              "popularity": 5,
+              "running_style": "逃げ",
+              "sire": "イスラボニータ",
+              "damsire": "フレンチデピュティ",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 5.04,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 4,
+              "name": "スノーキャップ",
+              "horse_id": "2024102837",
+              "rank": 12,
+              "score": -4.29,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -4.29,
+              "market_score": 0.0,
+              "odds_free_rank": 12,
+              "odds": 202.1,
+              "popularity": 16,
+              "running_style": "追込",
+              "sire": "フィレンツェファイア",
+              "damsire": "ブラックタイド",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 4.46,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 3,
+              "name": "エンドクレジット",
+              "horse_id": "2024103357",
+              "rank": 13,
+              "score": -4.77,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -4.77,
+              "market_score": 0.0,
+              "odds_free_rank": 13,
+              "odds": 57.2,
+              "popularity": 11,
+              "running_style": "追込",
+              "sire": "リオンディーズ",
+              "damsire": "ハーツクライ",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 4.2,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 12,
+              "name": "ナムラダックス",
+              "horse_id": "2024101876",
+              "rank": 14,
+              "score": -4.94,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -4.94,
+              "market_score": 0.0,
+              "odds_free_rank": 14,
+              "odds": 40.8,
+              "popularity": 10,
+              "running_style": "追込",
+              "sire": "チュウワウィザード",
+              "damsire": "スウェプトオーヴァーボード",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 4.12,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 16,
+              "name": "メテオテソーロ",
+              "horse_id": "2024101280",
+              "rank": 15,
+              "score": -8.19,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -8.19,
+              "market_score": 0.0,
+              "odds_free_rank": 15,
+              "odds": 107.0,
+              "popularity": 14,
+              "running_style": "逃げ",
+              "sire": "ゴールドアクター",
+              "damsire": "Shirocco",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 2.74,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            },
+            {
+              "horse_no": 14,
+              "name": "オウケンマックス",
+              "horse_id": "2024107409",
+              "rank": 16,
+              "score": -8.45,
+              "today_class_rank": 1,
+              "class_drop": false,
+              "form_score": -8.45,
+              "market_score": 0.0,
+              "odds_free_rank": 16,
+              "odds": 183.5,
+              "popularity": 15,
+              "running_style": "差し",
+              "sire": "サリオス",
+              "damsire": "オルフェーヴル",
+              "pedigree_bonus": 0.0,
+              "pedigree_bonus_kind": null,
+              "estimated_win_probability_pct": 2.65,
+              "calibrated_win_probability_pct": null,
+              "calibrated_place_probability_pct": null,
+              "calibrated_show_probability_pct": null
+            }
+          ],
+          "pace_shadow": {
+            "front_count": 2,
+            "lead_count": 4,
+            "pace_prediction": "平均〜ハイ想定"
+          }
+        },
+        "last_odds": {
+          "8": 1.3,
+          "10": 6.0,
+          "5": 21.3,
+          "13": 130.6,
+          "2": 23.1,
+          "7": 16.0,
+          "1": 34.6,
+          "9": 22.4,
+          "15": 170.4,
+          "11": 15.7,
+          "6": 29.6,
+          "4": 581.6,
+          "12": 84.2,
+          "3": 258.6,
+          "16": null,
+          "14": 584.3
+        },
+        "last_popularity": {
+          "8": 1,
+          "10": 2,
+          "5": 5,
+          "13": 11,
+          "2": 7,
+          "7": 4,
+          "1": 9,
+          "9": 6,
+          "15": 12,
+          "11": 3,
+          "6": 8,
+          "4": 14,
+          "12": 10,
+          "3": 13,
+          "16": null,
+          "14": 15
+        },
+        "post_odds": {
+          "horse_no": 8,
+          "win_odds": 1.3,
+          "popularity": 1
+        },
+        "occult_pick": {
+          "number": 12,
+          "name": "ナムラダックス",
+          "sigma": 3.66,
+          "source": "number"
+        },
+        "occult_trifecta": [
+          [
+            12,
+            8,
+            10
+          ],
+          [
+            12,
+            10,
+            8
+          ]
+        ],
+        "occult_settlement": {
+          "hit": false,
+          "return_yen": 0,
+          "payout_per_100": null,
+          "payout_missing": false
+        },
+        "trifecta_challenge": {
+          "p1": [
+            [
+              8,
+              10,
+              5
+            ],
+            [
+              8,
+              10,
+              13
+            ],
+            [
+              8,
+              5,
+              10
+            ],
+            [
+              8,
+              5,
+              13
+            ],
+            [
+              8,
+              13,
+              10
+            ],
+            [
+              8,
+              13,
+              5
+            ]
+          ],
+          "p2": [
+            [
+              8,
+              10,
+              5
+            ],
+            [
+              8,
+              10,
+              13
+            ],
+            [
+              8,
+              10,
+              2
+            ]
+          ],
+          "p3": [
+            [
+              8,
+              10,
+              5
+            ],
+            [
+              8,
+              5,
+              10
+            ],
+            [
+              10,
+              8,
+              5
+            ],
+            [
+              10,
+              5,
+              8
+            ],
+            [
+              5,
+              8,
+              10
+            ],
+            [
+              5,
+              10,
+              8
+            ]
+          ]
+        },
+        "trifecta_challenge_settlement": {
+          "p1": {
+            "tickets": 6,
+            "hit": false,
+            "return_yen": 0,
+            "payout_per_100": null,
+            "payout_missing": false
+          },
+          "p2": {
+            "tickets": 3,
+            "hit": false,
+            "return_yen": 0,
+            "payout_per_100": null,
+            "payout_missing": false
+          },
+          "p3": {
+            "tickets": 6,
+            "hit": false,
+            "return_yen": 0,
+            "payout_per_100": null,
+            "payout_missing": false
+          }
+        },
+        "kind_pattern_shadow": [
+          {
+            "pattern_type": "B",
+            "pattern": "種別shadow（中央・13頭以上）",
+            "cost_yen": 1500,
+            "lines": [
+              "単勝 8 (200円)",
+              "馬連 8-10 (400円)",
+              "馬連 8-5 (400円)",
+              "ワイド 8-13 (400円)",
+              "3連単 8→13→10 (100円)"
+            ],
+            "line_items": [
+              {
+                "type": "win",
+                "horses": [
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "単勝 8 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  8,
+                  10
+                ],
+                "stake_yen": 400,
+                "label": "馬連 8-10 (400円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  8,
+                  5
+                ],
+                "stake_yen": 400,
+                "label": "馬連 8-5 (400円)"
+              },
+              {
+                "type": "wide",
+                "horses": [
+                  8,
+                  13
+                ],
+                "stake_yen": 400,
+                "label": "ワイド 8-13 (400円)"
+              },
+              {
+                "type": "trifecta",
+                "horses": [
+                  8,
+                  13,
+                  10
+                ],
+                "stake_yen": 100,
+                "label": "3連単 8→13→10 (100円)"
+              }
+            ],
+            "note": "v34.17 種別専用買い方 shadow。現行A/Bと同額の対照案で計測専用。",
+            "bucket": "中央・13頭以上",
+            "variant": "jra_large_realloc"
+          }
+        ],
+        "kind_pattern_shadow_settlement": {
+          "settlement_complete": true,
+          "all_bet_return": 1580,
+          "race_profit": 80,
+          "settled_lines": [
+            {
+              "label": "単勝 8 (200円)",
+              "type": "win",
+              "horses": [
+                8
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 260,
+              "payout_per_100": 130
+            },
+            {
+              "label": "馬連 8-10 (400円)",
+              "type": "quinella",
+              "horses": [
+                8,
+                10
+              ],
+              "stake_yen": 400,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 1320,
+              "payout_per_100": 330
+            },
+            {
+              "label": "馬連 8-5 (400円)",
+              "type": "quinella",
+              "horses": [
+                8,
+                5
+              ],
+              "stake_yen": 400,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "ワイド 8-13 (400円)",
+              "type": "wide",
+              "horses": [
+                8,
+                13
+              ],
+              "stake_yen": 400,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連単 8→13→10 (100円)",
+              "type": "trifecta",
+              "horses": [
+                8,
+                13,
+                10
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            }
+          ],
+          "win_hit": true,
+          "win_return": 260,
+          "settlement_status": "払戻確認済み・精算完了",
+          "result_finishes": [
+            8,
+            10,
+            11,
+            6,
+            12,
+            7,
+            1,
+            14,
+            15,
+            13,
+            2,
+            3,
+            4,
+            9,
+            5
+          ],
+          "payout_confirmed": true
+        },
+        "alloc_d": [
+          {
+            "pattern_type": "B",
+            "pattern": "配分D shadow（パターンB・馬連寄せ）",
+            "cost_yen": 1500,
+            "lines": [
+              "単勝 8 (200円)",
+              "馬連 8-10 (400円)",
+              "馬連 5-8 (400円)",
+              "3連複 5-8-10 (200円)",
+              "3連複 8-10-13 (100円)",
+              "ワイド 8-13 (100円)",
+              "3連単 8→13→10 (100円)"
+            ],
+            "line_items": [
+              {
+                "type": "win",
+                "horses": [
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "単勝 8 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  8,
+                  10
+                ],
+                "stake_yen": 400,
+                "label": "馬連 8-10 (400円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  5,
+                  8
+                ],
+                "stake_yen": 400,
+                "label": "馬連 5-8 (400円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  5,
+                  8,
+                  10
+                ],
+                "stake_yen": 200,
+                "label": "3連複 5-8-10 (200円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  8,
+                  10,
+                  13
+                ],
+                "stake_yen": 100,
+                "label": "3連複 8-10-13 (100円)"
+              },
+              {
+                "type": "wide",
+                "horses": [
+                  8,
+                  13
+                ],
+                "stake_yen": 100,
+                "label": "ワイド 8-13 (100円)"
+              },
+              {
+                "type": "trifecta",
+                "horses": [
+                  8,
+                  13,
+                  10
+                ],
+                "stake_yen": 100,
+                "label": "3連単 8→13→10 (100円)"
+              }
+            ],
+            "note": "v34.19 配分D shadow。現行A/Bと同一の買い目・同額で配分のみ変更した対照案。計測専用で実購入禁止。"
+          }
+        ],
+        "alloc_d_settlement": {
+          "settlement_complete": true,
+          "all_bet_return": 1580,
+          "race_profit": 80,
+          "settled_lines": [
+            {
+              "label": "単勝 8 (200円)",
+              "type": "win",
+              "horses": [
+                8
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 260,
+              "payout_per_100": 130
+            },
+            {
+              "label": "馬連 8-10 (400円)",
+              "type": "quinella",
+              "horses": [
+                8,
+                10
+              ],
+              "stake_yen": 400,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 1320,
+              "payout_per_100": 330
+            },
+            {
+              "label": "馬連 5-8 (400円)",
+              "type": "quinella",
+              "horses": [
+                5,
+                8
+              ],
+              "stake_yen": 400,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 5-8-10 (200円)",
+              "type": "trio",
+              "horses": [
+                5,
+                8,
+                10
+              ],
+              "stake_yen": 200,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 8-10-13 (100円)",
+              "type": "trio",
+              "horses": [
+                8,
+                10,
+                13
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "ワイド 8-13 (100円)",
+              "type": "wide",
+              "horses": [
+                8,
+                13
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連単 8→13→10 (100円)",
+              "type": "trifecta",
+              "horses": [
+                8,
+                13,
+                10
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            }
+          ],
+          "win_hit": true,
+          "win_return": 260,
+          "settlement_status": "払戻確認済み・精算完了",
+          "result_finishes": [
+            8,
+            10,
+            11,
+            6,
+            12,
+            7,
+            1,
+            14,
+            15,
+            13,
+            2,
+            3,
+            4,
+            9,
+            5
+          ],
+          "payout_confirmed": true
+        },
+        "stake_shadow": [
+          {
+            "pattern_type": "B",
+            "pattern": "金額強弱 shadow（通常×1・パターンB）",
+            "cost_yen": 1500,
+            "lines": [
+              "単勝 8 (200円)",
+              "馬連 8-10 (200円)",
+              "馬連 5-8 (300円)",
+              "3連複 5-8-10 (400円)",
+              "3連複 8-10-13 (200円)",
+              "ワイド 8-13 (100円)",
+              "3連単 8→13→10 (100円)"
+            ],
+            "line_items": [
+              {
+                "type": "win",
+                "horses": [
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "単勝 8 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  8,
+                  10
+                ],
+                "stake_yen": 200,
+                "label": "馬連 8-10 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  5,
+                  8
+                ],
+                "stake_yen": 300,
+                "label": "馬連 5-8 (300円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  5,
+                  8,
+                  10
+                ],
+                "stake_yen": 400,
+                "label": "3連複 5-8-10 (400円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  8,
+                  10,
+                  13
+                ],
+                "stake_yen": 200,
+                "label": "3連複 8-10-13 (200円)"
+              },
+              {
+                "type": "wide",
+                "horses": [
+                  8,
+                  13
+                ],
+                "stake_yen": 100,
+                "label": "ワイド 8-13 (100円)"
+              },
+              {
+                "type": "trifecta",
+                "horses": [
+                  8,
+                  13,
+                  10
+                ],
+                "stake_yen": 100,
+                "label": "3連単 8→13→10 (100円)"
+              }
+            ],
+            "stake_tier": "通常",
+            "stake_multiplier": 1,
+            "note": "v34.20 金額の強弱 shadow。現行A/Bと同一の買い目・同一配分比率で、総額だけをグレード×種別で段階化した対照案。計測専用で実購入禁止。"
+          }
+        ],
+        "stake_shadow_settlement": {
+          "settlement_complete": true,
+          "all_bet_return": 920,
+          "race_profit": -580,
+          "settled_lines": [
+            {
+              "label": "単勝 8 (200円)",
+              "type": "win",
+              "horses": [
+                8
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 260,
+              "payout_per_100": 130
+            },
+            {
+              "label": "馬連 8-10 (200円)",
+              "type": "quinella",
+              "horses": [
+                8,
+                10
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 660,
+              "payout_per_100": 330
+            },
+            {
+              "label": "馬連 5-8 (300円)",
+              "type": "quinella",
+              "horses": [
+                5,
+                8
+              ],
+              "stake_yen": 300,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 5-8-10 (400円)",
+              "type": "trio",
+              "horses": [
+                5,
+                8,
+                10
+              ],
+              "stake_yen": 400,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 8-10-13 (200円)",
+              "type": "trio",
+              "horses": [
+                8,
+                10,
+                13
+              ],
+              "stake_yen": 200,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "ワイド 8-13 (100円)",
+              "type": "wide",
+              "horses": [
+                8,
+                13
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連単 8→13→10 (100円)",
+              "type": "trifecta",
+              "horses": [
+                8,
+                13,
+                10
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            }
+          ],
+          "win_hit": true,
+          "win_return": 260,
+          "settlement_status": "払戻確認済み・精算完了",
+          "result_finishes": [
+            8,
+            10,
+            11,
+            6,
+            12,
+            7,
+            1,
+            14,
+            15,
+            13,
+            2,
+            3,
+            4,
+            9,
+            5
+          ],
+          "payout_confirmed": true
+        },
+        "hybrid_shadow_tickets": [
+          {
+            "pattern_type": "B",
+            "pattern": "HYBRID_SHADOW（時計・血統・クラス統合／パターンB）",
+            "cost_yen": 1500,
+            "lines": [
+              "単勝 8 (200円)",
+              "馬連 1-8 (200円)",
+              "馬連 5-8 (300円)",
+              "3連複 1-5-8 (400円)",
+              "3連複 1-7-8 (200円)",
+              "ワイド 7-8 (100円)",
+              "3連単 8→7→1 (100円)"
+            ],
+            "line_items": [
+              {
+                "type": "win",
+                "horses": [
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "単勝 8 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  1,
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "馬連 1-8 (200円)"
+              },
+              {
+                "type": "quinella",
+                "horses": [
+                  5,
+                  8
+                ],
+                "stake_yen": 300,
+                "label": "馬連 5-8 (300円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  1,
+                  5,
+                  8
+                ],
+                "stake_yen": 400,
+                "label": "3連複 1-5-8 (400円)"
+              },
+              {
+                "type": "trio",
+                "horses": [
+                  1,
+                  7,
+                  8
+                ],
+                "stake_yen": 200,
+                "label": "3連複 1-7-8 (200円)"
+              },
+              {
+                "type": "wide",
+                "horses": [
+                  7,
+                  8
+                ],
+                "stake_yen": 100,
+                "label": "ワイド 7-8 (100円)"
+              },
+              {
+                "type": "trifecta",
+                "horses": [
+                  8,
+                  7,
+                  1
+                ],
+                "stake_yen": 100,
+                "label": "3連単 8→7→1 (100円)"
+              }
+            ],
+            "note": "v34.22 HYBRID_SHADOW。時計指数・血統スコア・クラス評価の統合スコア順位で組み立てた shadow 買い目。買い目の構造と総額は現行パターンA/Bと同一。本番の選定・配分には一切使用しない計測専用で実購入禁止。"
+          }
+        ],
+        "hybrid_shadow_meta": {
+          "evaluated_horses": 16,
+          "top": [
+            {
+              "horse_no": 8,
+              "hybrid_score": -8.5,
+              "time_pts": -7.2,
+              "pedigree_pts": -1.3,
+              "class_pts": 0.0,
+              "odds_free_rank": 1,
+              "production_rank": 1
+            },
+            {
+              "horse_no": 1,
+              "hybrid_score": -9.59,
+              "time_pts": -15.6,
+              "pedigree_pts": 9.01,
+              "class_pts": -3.0,
+              "odds_free_rank": 7,
+              "production_rank": 7
+            },
+            {
+              "horse_no": 5,
+              "hybrid_score": -10.83,
+              "time_pts": -22.0,
+              "pedigree_pts": 11.17,
+              "class_pts": 0.0,
+              "odds_free_rank": 3,
+              "production_rank": 3
+            },
+            {
+              "horse_no": 10,
+              "hybrid_score": -17.79,
+              "time_pts": -19.5,
+              "pedigree_pts": 4.71,
+              "class_pts": -3.0,
+              "odds_free_rank": 2,
+              "production_rank": 2
+            },
+            {
+              "horse_no": 4,
+              "hybrid_score": -21.38,
+              "time_pts": -23.6,
+              "pedigree_pts": 2.22,
+              "class_pts": 0.0,
+              "odds_free_rank": 12,
+              "production_rank": 12
+            }
+          ],
+          "reason": null
+        },
+        "hybrid_shadow_settlement": {
+          "settlement_complete": true,
+          "all_bet_return": 260,
+          "race_profit": -1240,
+          "settled_lines": [
+            {
+              "label": "単勝 8 (200円)",
+              "type": "win",
+              "horses": [
+                8
+              ],
+              "stake_yen": 200,
+              "hit": true,
+              "finish_match": true,
+              "return_yen": 260,
+              "payout_per_100": 130
+            },
+            {
+              "label": "馬連 1-8 (200円)",
+              "type": "quinella",
+              "horses": [
+                1,
+                8
+              ],
+              "stake_yen": 200,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "馬連 5-8 (300円)",
+              "type": "quinella",
+              "horses": [
+                5,
+                8
+              ],
+              "stake_yen": 300,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 1-5-8 (400円)",
+              "type": "trio",
+              "horses": [
+                1,
+                5,
+                8
+              ],
+              "stake_yen": 400,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連複 1-7-8 (200円)",
+              "type": "trio",
+              "horses": [
+                1,
+                7,
+                8
+              ],
+              "stake_yen": 200,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "ワイド 7-8 (100円)",
+              "type": "wide",
+              "horses": [
+                7,
+                8
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            },
+            {
+              "label": "3連単 8→7→1 (100円)",
+              "type": "trifecta",
+              "horses": [
+                8,
+                7,
+                1
+              ],
+              "stake_yen": 100,
+              "hit": false,
+              "finish_match": false,
+              "return_yen": 0,
+              "payout_per_100": null
+            }
+          ],
+          "win_hit": true,
+          "win_return": 260,
+          "settlement_status": "払戻確認済み・精算完了",
+          "result_finishes": [
+            8,
+            10,
+            11,
+            6,
+            12,
+            7,
+            1,
+            14,
+            15,
+            13,
+            2,
+            3,
+            4,
+            9,
+            5
+          ],
+          "payout_confirmed": true
+        },
+        "phase1_sel_tickets": {
+          "B": [
+            {
+              "pattern_type": "B",
+              "pattern": "PHASE1_B（本番軸+hybrid相手／パターンB）",
+              "cost_yen": 1500,
+              "lines": [
+                "単勝 8 (200円)",
+                "馬連 1-8 (200円)",
+                "馬連 5-8 (300円)",
+                "3連複 1-5-8 (400円)",
+                "3連複 1-7-8 (200円)",
+                "ワイド 7-8 (100円)",
+                "3連単 8→7→1 (100円)"
+              ],
+              "line_items": [
+                {
+                  "type": "win",
+                  "horses": [
+                    8
+                  ],
+                  "stake_yen": 200,
+                  "label": "単勝 8 (200円)"
+                },
+                {
+                  "type": "quinella",
+                  "horses": [
+                    1,
+                    8
+                  ],
+                  "stake_yen": 200,
+                  "label": "馬連 1-8 (200円)"
+                },
+                {
+                  "type": "quinella",
+                  "horses": [
+                    5,
+                    8
+                  ],
+                  "stake_yen": 300,
+                  "label": "馬連 5-8 (300円)"
+                },
+                {
+                  "type": "trio",
+                  "horses": [
+                    1,
+                    5,
+                    8
+                  ],
+                  "stake_yen": 400,
+                  "label": "3連複 1-5-8 (400円)"
+                },
+                {
+                  "type": "trio",
+                  "horses": [
+                    1,
+                    7,
+                    8
+                  ],
+                  "stake_yen": 200,
+                  "label": "3連複 1-7-8 (200円)"
+                },
+                {
+                  "type": "wide",
+                  "horses": [
+                    7,
+                    8
+                  ],
+                  "stake_yen": 100,
+                  "label": "ワイド 7-8 (100円)"
+                },
+                {
+                  "type": "trifecta",
+                  "horses": [
+                    8,
+                    7,
+                    1
+                  ],
+                  "stake_yen": 100,
+                  "label": "3連単 8→7→1 (100円)"
+                }
+              ],
+              "note": "第1次検証 P2 の shadow 買い目。軸は本番1位、相手は hybrid 統合順位で組み立てた。構造と総額は現行パターンA/B と同一。本番には一切使用しない計測専用。"
+            }
+          ],
+          "C": [
+            {
+              "pattern_type": "B",
+              "pattern": "PHASE1_C（hybrid軸+本番相手／パターンB）",
+              "cost_yen": 1500,
+              "lines": [
+                "単勝 8 (200円)",
+                "馬連 8-10 (200円)",
+                "馬連 5-8 (300円)",
+                "3連複 5-8-10 (400円)",
+                "3連複 8-10-13 (200円)",
+                "ワイド 8-13 (100円)",
+                "3連単 8→13→10 (100円)"
+              ],
+              "line_items": [
+                {
+                  "type": "win",
+                  "horses": [
+                    8
+                  ],
+                  "stake_yen": 200,
+                  "label": "単勝 8 (200円)"
+                },
+                {
+                  "type": "quinella",
+                  "horses": [
+                    8,
+                    10
+                  ],
+                  "stake_yen": 200,
+                  "label": "馬連 8-10 (200円)"
+                },
+                {
+                  "type": "quinella",
+                  "horses": [
+                    5,
+                    8
+                  ],
+                  "stake_yen": 300,
+                  "label": "馬連 5-8 (300円)"
+                },
+                {
+                  "type": "trio",
+                  "horses": [
+                    5,
+                    8,
+                    10
+                  ],
+                  "stake_yen": 400,
+                  "label": "3連複 5-8-10 (400円)"
+                },
+                {
+                  "type": "trio",
+                  "horses": [
+                    8,
+                    10,
+                    13
+                  ],
+                  "stake_yen": 200,
+                  "label": "3連複 8-10-13 (200円)"
+                },
+                {
+                  "type": "wide",
+                  "horses": [
+                    8,
+                    13
+                  ],
+                  "stake_yen": 100,
+                  "label": "ワイド 8-13 (100円)"
+                },
+                {
+                  "type": "trifecta",
+                  "horses": [
+                    8,
+                    13,
+                    10
+                  ],
+                  "stake_yen": 100,
+                  "label": "3連単 8→13→10 (100円)"
+                }
+              ],
+              "note": "第1次検証 P2 の shadow 買い目。軸は hybrid 統合1位、相手は本番順位で組み立てた。構造と総額は現行パターンA/B と同一。本番には一切使用しない計測専用。"
+            }
+          ]
+        },
+        "phase1_sel_settlement": {
+          "B": {
+            "settlement_complete": true,
+            "all_bet_return": 260,
+            "race_profit": -1240,
+            "settled_lines": [
+              {
+                "label": "単勝 8 (200円)",
+                "type": "win",
+                "horses": [
+                  8
+                ],
+                "stake_yen": 200,
+                "hit": true,
+                "finish_match": true,
+                "return_yen": 260,
+                "payout_per_100": 130
+              },
+              {
+                "label": "馬連 1-8 (200円)",
+                "type": "quinella",
+                "horses": [
+                  1,
+                  8
+                ],
+                "stake_yen": 200,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "馬連 5-8 (300円)",
+                "type": "quinella",
+                "horses": [
+                  5,
+                  8
+                ],
+                "stake_yen": 300,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "3連複 1-5-8 (400円)",
+                "type": "trio",
+                "horses": [
+                  1,
+                  5,
+                  8
+                ],
+                "stake_yen": 400,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "3連複 1-7-8 (200円)",
+                "type": "trio",
+                "horses": [
+                  1,
+                  7,
+                  8
+                ],
+                "stake_yen": 200,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "ワイド 7-8 (100円)",
+                "type": "wide",
+                "horses": [
+                  7,
+                  8
+                ],
+                "stake_yen": 100,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "3連単 8→7→1 (100円)",
+                "type": "trifecta",
+                "horses": [
+                  8,
+                  7,
+                  1
+                ],
+                "stake_yen": 100,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              }
+            ],
+            "win_hit": true,
+            "win_return": 260,
+            "settlement_status": "払戻確認済み・精算完了",
+            "result_finishes": [
+              8,
+              10,
+              11,
+              6,
+              12,
+              7,
+              1,
+              14,
+              15,
+              13,
+              2,
+              3,
+              4,
+              9,
+              5
+            ],
+            "payout_confirmed": true
+          },
+          "C": {
+            "settlement_complete": true,
+            "all_bet_return": 920,
+            "race_profit": -580,
+            "settled_lines": [
+              {
+                "label": "単勝 8 (200円)",
+                "type": "win",
+                "horses": [
+                  8
+                ],
+                "stake_yen": 200,
+                "hit": true,
+                "finish_match": true,
+                "return_yen": 260,
+                "payout_per_100": 130
+              },
+              {
+                "label": "馬連 8-10 (200円)",
+                "type": "quinella",
+                "horses": [
+                  8,
+                  10
+                ],
+                "stake_yen": 200,
+                "hit": true,
+                "finish_match": true,
+                "return_yen": 660,
+                "payout_per_100": 330
+              },
+              {
+                "label": "馬連 5-8 (300円)",
+                "type": "quinella",
+                "horses": [
+                  5,
+                  8
+                ],
+                "stake_yen": 300,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "3連複 5-8-10 (400円)",
+                "type": "trio",
+                "horses": [
+                  5,
+                  8,
+                  10
+                ],
+                "stake_yen": 400,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "3連複 8-10-13 (200円)",
+                "type": "trio",
+                "horses": [
+                  8,
+                  10,
+                  13
+                ],
+                "stake_yen": 200,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "ワイド 8-13 (100円)",
+                "type": "wide",
+                "horses": [
+                  8,
+                  13
+                ],
+                "stake_yen": 100,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              },
+              {
+                "label": "3連単 8→13→10 (100円)",
+                "type": "trifecta",
+                "horses": [
+                  8,
+                  13,
+                  10
+                ],
+                "stake_yen": 100,
+                "hit": false,
+                "finish_match": false,
+                "return_yen": 0,
+                "payout_per_100": null
+              }
+            ],
+            "win_hit": true,
+            "win_return": 260,
+            "settlement_status": "払戻確認済み・精算完了",
+            "result_finishes": [
+              8,
+              10,
+              11,
+              6,
+              12,
+              7,
+              1,
+              14,
+              15,
+              13,
+              2,
+              3,
+              4,
+              9,
+              5
+            ],
+            "payout_confirmed": true
+          }
+        },
+        "hybrid_features": {
+          "time_standards_ver": "2026-11-06T20:24:14.121304+09:00",
+          "pedigree_stats_built_at": "2026-11-06T20:34:02.026196+09:00",
+          "time_best_horse_no": 7,
+          "time_best_value": 45.6
+        },
+        "last_top6": [
+          {
+            "horse_no": 8,
+            "rank": 1,
+            "score": 7.09,
+            "form_score": 7.09,
+            "market_score": 0.0
+          },
+          {
+            "horse_no": 10,
+            "rank": 2,
+            "score": 0.81,
+            "form_score": 0.81,
+            "market_score": 0.0
+          },
+          {
+            "horse_no": 5,
+            "rank": 3,
+            "score": 0.48,
+            "form_score": 0.48,
+            "market_score": 0.0
+          },
+          {
+            "horse_no": 13,
+            "rank": 4,
+            "score": -0.89,
+            "form_score": -0.89,
+            "market_score": 0.0
+          },
+          {
+            "horse_no": 2,
+            "rank": 5,
+            "score": -0.92,
+            "form_score": -0.92,
+            "market_score": 0.0
+          },
+          {
+            "horse_no": 7,
+            "rank": 6,
+            "score": -0.94,
+            "form_score": -0.94,
+            "market_score": 0.0
+          }
+        ],
+        "last_outsiders": [
+          13,
+          1,
+          11,
+          2,
+          7
+        ],
+        "trio_payout": 1410,
+        "odds_coverage": 0.9375,
+        "bet_eligible": false,
+        "gate_reasons": [
+          "13頭以上"
+        ],
+        "runner_count": 16,
+        "runner_count_verified": true,
+        "odds_snapshots": [
+          {
+            "at": "2026-11-30T03:16:13.790860+09:00",
+            "odds": {
+              "8": 1.4,
+              "5": 16.2,
+              "10": 7.9,
+              "13": 57.2,
+              "2": 26.8,
+              "7": 12.9,
+              "1": 21.8,
+              "9": 25.9,
+              "15": 81.0,
+              "11": 24.0,
+              "6": 21.6,
+              "4": 202.1,
+              "3": 57.2,
+              "12": 40.8,
+              "16": 107.0,
+              "14": 183.5
+            }
+          },
+          {
+            "at": "2026-11-30T03:29:09.883208+09:00",
+            "odds": {
+              "8": 1.5,
+              "5": 16.9,
+              "10": 8.3,
+              "13": 60.0,
+              "2": 11.2,
+              "7": 13.5,
+              "1": 22.8,
+              "9": 27.2,
+              "15": 84.5,
+              "11": 25.1,
+              "6": 22.6,
+              "4": 209.4,
+              "3": 60.0,
+              "12": 42.7,
+              "16": 111.5,
+              "14": 192.3
+            }
+          },
+          {
+            "at": "2026-11-30T08:01:27.636659+09:00",
+            "odds": {
+              "8": 1.6,
+              "5": 9.6,
+              "10": 6.4,
+              "13": 61.5,
+              "2": 14.6,
+              "7": 17.4,
+              "1": 24.4,
+              "9": 23.3,
+              "15": 95.6,
+              "11": 27.9,
+              "6": 24.3,
+              "4": 198.7,
+              "3": 78.6,
+              "12": 47.2,
+              "16": 115.0,
+              "14": 198.7
+            }
+          },
+          {
+            "at": "2026-11-30T08:31:23.049113+09:00",
+            "odds": {
+              "8": 1.5,
+              "5": 10.9,
+              "10": 7.0,
+              "13": 67.3,
+              "2": 16.4,
+              "7": 17.8,
+              "1": 26.3,
+              "9": 24.6,
+              "15": 104.8,
+              "11": 12.0,
+              "6": 25.7,
+              "4": 204.4,
+              "3": 85.5,
+              "12": 50.9,
+              "16": 132.4,
+              "14": 213.0
+            }
+          },
+          {
+            "at": "2026-11-30T09:01:28.915930+09:00",
+            "odds": {
+              "8": 1.5,
+              "5": 11.9,
+              "10": 7.5,
+              "13": 67.2,
+              "2": 18.1,
+              "7": 17.7,
+              "1": 29.0,
+              "9": 27.2,
+              "15": 105.3,
+              "11": 12.5,
+              "6": 27.0,
+              "4": 215.4,
+              "3": 80.3,
+              "12": 54.6,
+              "16": 133.5,
+              "14": 235.3
+            }
+          },
+          {
+            "at": "2026-11-30T09:31:24.717771+09:00",
+            "odds": {
+              "8": 1.5,
+              "5": 12.0,
+              "10": 6.1,
+              "13": 71.4,
+              "2": 19.8,
+              "7": 15.8,
+              "1": 27.4,
+              "9": 27.3,
+              "15": 104.5,
+              "11": 13.8,
+              "6": 29.4,
+              "4": 224.9,
+              "3": 85.3,
+              "12": 57.6,
+              "16": 143.5,
+              "14": 257.0
+            }
+          },
+          {
+            "at": "2026-11-30T09:36:16.648618+09:00",
+            "odds": {
+              "8": 1.5,
+              "5": 12.3,
+              "10": 6.2,
+              "13": 70.9,
+              "2": 20.4,
+              "7": 16.2,
+              "1": 27.8,
+              "9": 27.5,
+              "15": 107.0,
+              "11": 14.2,
+              "6": 30.0,
+              "4": 228.3,
+              "3": 87.6,
+              "12": 57.7,
+              "16": 146.4,
+              "14": 241.3
+            }
+          },
+          {
+            "at": "2026-11-30T09:49:10.134273+09:00",
+            "odds": {
+              "8": 1.5,
+              "5": 12.5,
+              "10": 6.4,
+              "13": 69.2,
+              "2": 20.9,
+              "7": 16.4,
+              "1": 25.4,
+              "9": 26.3,
+              "15": 104.4,
+              "11": 14.6,
+              "6": 29.1,
+              "4": 215.6,
+              "3": 88.7,
+              "12": 57.3,
+              "16": 138.8,
+              "14": 227.9
+            }
+          },
+          {
+            "at": "2026-11-30T10:01:33.903460+09:00",
+            "odds": {
+              "8": 1.4,
+              "10": 7.0,
+              "5": 13.2,
+              "13": 74.1,
+              "2": 22.7,
+              "7": 17.6,
+              "1": 27.2,
+              "9": 27.6,
+              "15": 110.2,
+              "11": 15.8,
+              "6": 31.3,
+              "4": 237.3,
+              "12": 62.1,
+              "3": 94.1,
+              "16": 152.6,
+              "14": 239.7
+            }
+          },
+          {
+            "at": "2026-11-30T10:31:19.917060+09:00",
+            "odds": {
+              "8": 1.3,
+              "10": 7.3,
+              "5": 15.7,
+              "13": 88.5,
+              "2": 20.5,
+              "7": 17.2,
+              "1": 32.6,
+              "9": 27.2,
+              "15": 119.5,
+              "11": 19.5,
+              "6": 30.8,
+              "4": 287.8,
+              "12": 61.8,
+              "3": 122.6,
+              "16": 163.8,
+              "14": 304.2
+            }
+          },
+          {
+            "at": "2026-11-30T11:01:28.508193+09:00",
+            "odds": {
+              "8": 1.3,
+              "10": 6.0,
+              "5": 21.3,
+              "13": 130.6,
+              "2": 23.1,
+              "7": 16.0,
+              "1": 34.6,
+              "9": 22.4,
+              "15": 170.4,
+              "11": 15.7,
+              "6": 29.6,
+              "4": 581.6,
+              "12": 84.2,
+              "3": 258.6,
+              "16": null,
+              "14": 584.3
+            }
+          }
+        ],
+        "prediction_created_at": "2026-11-30T03:16:13.790860+09:00",
+        "trio_trim": {
+          "trio_off": {
+            "stake_yen": 900,
+            "return_yen": 920,
+            "profit_yen": 20
+          },
+          "trio_half": {
+            "stake_yen": 1300,
+            "return_yen": 920,
+            "profit_yen": -380
+          }
+        }
+      },
       {
         "race_id": "202605050902",
         "date": "2026-11-30",
