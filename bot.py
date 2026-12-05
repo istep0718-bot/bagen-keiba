@@ -878,10 +878,82 @@ def numeric(value):
 
 
 def save_json(path, value):
+    # 2026-12-05 容量対策（案1）: indent=2 の整形出力をやめ compact 書式にする。
+    # 整形出力は空白だけで各ファイルを約2倍に膨らませており、data.json が
+    # GitHub の単一ファイル上限（100MB）に到達した主因だった。読み手は全て
+    # JSON パース前提のため書式変更の影響はない。
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     tmp.replace(path)
+
+
+# 2026-12-05 容量対策（案2）: data.json の paper_betting.history はサイト表示に
+# 必要な項目だけに slim 化して出力する。全詳細（オッズ推移・凍結予測の全馬・
+# 各シャドウの買い目本体など）の原記録は history.json の snapshots が正であり、
+# そちらは無加工で残る。bot 自身・日次レポート・各シャドウ集計はいずれも
+# history.json を参照しており、data.json の history 詳細には依存していない
+# （2026-12-05 に grep と利用コードで確認済み）。
+_PAPER_HISTORY_KEEP = (
+    "race_id", "date", "kind", "course", "race_no", "name", "post_time",
+    "cost", "win_hit", "win_return", "all_bet_return", "race_profit",
+    "settlement_complete", "payout_confirmed", "result_finishes",
+    "settled_lines", "updated_at", "pattern_type", "race_grade",
+    "is_recommended", "bet_eligible",
+)
+_PAPER_SETTLEMENT_KEYS = (
+    "stake_shadow_settlement", "alloc_d_settlement", "hybrid_shadow_settlement",
+)
+_PAPER_SETTLEMENT_KEEP = ("settlement_complete", "race_profit", "settled_lines")
+
+
+def _slim_frozen_prediction(fp):
+    if not isinstance(fp, dict):
+        return fp
+    out = {}
+    for key in ("horses", "top5"):
+        rows = fp.get(key)
+        if isinstance(rows, list):
+            out[key] = [
+                ({k: h[k] for k in ("horse_no", "horse", "name", "rank") if k in h}
+                 if isinstance(h, dict) else h)
+                for h in rows
+            ]
+    tickets = fp.get("tickets")
+    if isinstance(tickets, dict):
+        out["tickets"] = {k: tickets[k] for k in ("pattern_type", "pattern")
+                          if k in tickets}
+    elif isinstance(tickets, list):
+        out["tickets"] = [
+            ({k: t[k] for k in ("pattern_type", "pattern") if k in t}
+             if isinstance(t, dict) else t)
+            for t in tickets
+        ]
+    for key in ("is_recommended", "race_grade"):
+        if key in fp:
+            out[key] = fp[key]
+    return out
+
+
+def _slim_paper_history_row(x):
+    out = {k: x[k] for k in _PAPER_HISTORY_KEEP if k in x}
+    if "frozen_prediction" in x:
+        out["frozen_prediction"] = _slim_frozen_prediction(x.get("frozen_prediction"))
+    for key in _PAPER_SETTLEMENT_KEYS:
+        s = x.get(key)
+        if isinstance(s, dict):
+            slim_s = {k: s[k] for k in _PAPER_SETTLEMENT_KEEP if k in s}
+            lines = s.get("settled_lines")
+            if isinstance(lines, list):
+                slim_s["settled_lines"] = [
+                    ({k: l[k] for k in ("stake_yen",) if k in l}
+                     if isinstance(l, dict) else l)
+                    for l in lines
+                ]
+            out[key] = slim_s
+        elif key in x:
+            out[key] = s
+    return out
 
 
 def get_html(url):
@@ -9228,7 +9300,7 @@ def main():
             "stats": stats,
             "history": sorted(
                 (
-                    x for x in snapshots.values()
+                    _slim_paper_history_row(x) for x in snapshots.values()
                     if x.get("settlement_complete") is True
                     and x.get("all_bet_return") is not None
                     and x.get("race_profit") is not None
@@ -9398,7 +9470,7 @@ def main_settle_only():
                 "stats": stats,
                 "history": sorted(
                     (
-                        x for x in snapshots.values()
+                        _slim_paper_history_row(x) for x in snapshots.values()
                         if x.get("settlement_complete") is True
                         and x.get("all_bet_return") is not None
                         and x.get("race_profit") is not None
