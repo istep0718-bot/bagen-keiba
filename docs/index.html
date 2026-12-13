@@ -604,11 +604,33 @@ function getSuperRaces() {
   return pool.filter(isSuper).sort((a, b) => Number(b.race_confidence_score || 0) - Number(a.race_confidence_score || 0));
 }
 
+function isCentralTurf(r) { return r && r.kind === '中央' && r.surface === '芝'; }
+function riskBadges(r) {
+  /* 表示専用（2026-12-13 Gemini相談）：中央芝は前方80R回収率27.0%の低回収ゾーン。
+     モデル34.23・順位・買い目は不変。条件バッジと信頼度読み替えのみ。 */
+  if (!isCentralTurf(r)) return '';
+  const b = ['⚠ 中央芝・低回収ゾーン要注意'];
+  if ((r.runner_count || 0) >= 13) b.push('13頭以上・要注意');
+  if ((r.distance_m || 0) >= 2000) b.push('2000m以上・低回収帯');
+  if ((r.distance_m || 0) > 0 && r.distance_m <= 1400) b.push('1400m以下・低回収帯');
+  return b.map(x => '<span class="badge warn">' + x + '</span>').join('');
+}
+function stakeBadge(r) {
+  /* 資金管理レイヤー（表示推奨のみ）：タイム不一致は推奨額×0.5。
+     全体前方454Rで82.2%→88.5%。紙上精算の基準買い目は変えない。 */
+  const hf = r && r.hybrid_features;
+  const top = r && Array.isArray(r.top5) && r.top5.length ? r.top5[0] : null;
+  if (!hf || hf.time_best_horse_no == null || !top || top.horse_no == null) return '';
+  if (hf.time_best_horse_no === top.horse_no) return '<span class="badge rec">タイム一致</span>';
+  return '<span class="badge warn">推奨額×0.5（タイム不一致）</span>';
+}
 function gradeBadge(r) {
-  if (isSuper(r)) return '<span class="badge super">✨ 超おすすめ</span>';
-  if (r.race_grade === '注目レース') return '<span class="badge rec">注目レース</span>';
-  if (r.is_recommended) return '<span class="badge gold">おすすめ</span>';
-  return '';
+  let main = '';
+  if (isSuper(r) && isCentralTurf(r)) main = '<span class="badge warn">モデル上位（中央芝・低信頼度注意）</span>';
+  else if (isSuper(r)) main = '<span class="badge super">✨ 超おすすめ</span>';
+  else if (r.race_grade === '注目レース') main = '<span class="badge rec">注目レース</span>';
+  else if (r.is_recommended) main = '<span class="badge gold">おすすめ</span>';
+  return main + riskBadges(r) + stakeBadge(r);
 }
 
 /* ===== オカルト注目バッジ（表示専用・選定には無関係） ===== */
