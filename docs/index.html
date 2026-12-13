@@ -624,6 +624,27 @@ function stakeBadge(r) {
   if (hf.time_best_horse_no === top.horse_no) return '<span class="badge rec">タイム一致</span>';
   return '<span class="badge warn">推奨額×0.5（タイム不一致）</span>';
 }
+
+function marketRefBlock(r) {
+  /* 別枠・検証参考（2026-12-13 Gemini判定で組み込み）：中央芝のみ。
+     SHD_CHU_TURF_MKT_3F10 = 1人気軸-2〜6人気相手 3連複10点。
+     過去154R回収率97.4%（100%未満）。本番34.23の買い目・精算には含まれない。 */
+  if (!isCentralTurf(r)) return '';
+  const hs = (Array.isArray(r.horses) ? r.horses : []).filter(x => x && x.popularity);
+  const byPop = [...hs].sort((a,b) => a.popularity - b.popularity || a.horse_no - b.horse_no);
+  if (byPop.length < 6) return '';
+  const axis = byPop[0], partners = byPop.slice(1,6);
+  const label = x => x.horse_no + '番 ' + esc(x.name || x.horse || '') + '（' + x.popularity + '人気）';
+  const timeTop = (Array.isArray(r.top5) ? r.top5 : []).filter(x => x.time_index_best != null)
+    .sort((a,b) => b.time_index_best - a.time_index_best)[0];
+  return '<div class="block"><div class="blocktitle">🧪 別枠・検証参考：中央芝 市場ベース参考買い目</div>' +
+    '<div class="small">3連複 軸 ' + label(axis) + ' － 相手 ' + partners.map(label).join(' / ') + '（10点・計1,000円換算）</div>' +
+    (timeTop ? '<div class="small">時計指数ベース単勝（別枠）：' + timeTop.horse_no + '番 ' + esc(timeTop.name || timeTop.horse || '') + '（過去91R回収率118.6%の参考値）</div>' : '') +
+    '<div class="small">過去検証（〜2026/12/13・中央芝154R）：市場3連複 回収率97.4%（100%未満・利益保証なし）。' +
+    '条件偏りあり（東京141.5%・京都111.6%／中山47.4%・福島54.3%）。' +
+    '本枠はシャドウ検証用参考であり、本番モデル34.23の買い目・精算成績には含まれません。人気は表示時点の基準人気です。</div></div>';
+}
+
 function gradeBadge(r) {
   let main = '';
   if (isSuper(r) && isCentralTurf(r)) main = '<span class="badge warn">モデル上位（中央芝・低信頼度注意）</span>';
@@ -2012,6 +2033,7 @@ function renderRace(r, i) {
       renderCandidates('💎 大穴候補（実オッズ）', r.longshots, 'longshot_reason', 'bad') +
       renderCandidates('📋 近走参考穴', r.form_outsiders || [], 'form_outsider_reason', '') +
       renderTickets(r) +
+      marketRefBlock(r) +
       renderSettlement(r) +
       '<details><summary>出走馬一覧・過去走データ</summary>' + renderHorses(r) +
         '<div class="small" style="margin-top:8px">' +
