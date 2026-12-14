@@ -645,6 +645,47 @@ function marketRefBlock(r) {
     '本枠はシャドウ検証用参考であり、本番モデル34.23の買い目・精算成績には含まれません。人気は表示時点の基準人気です。</div></div>';
 }
 
+function arimaRefBlock(r) {
+  /* 有馬記念 別枠参考（2026-12-15 Gemini協議で仕様確定）：過去10年傾向フィルタ。
+     本番34.23の買い目・精算には含まれない。単発イベント観測ログ扱い。 */
+  if (!/有馬記念/.test(r.name || '')) return '';
+  const hs = (Array.isArray(r.horses) ? r.horses : []).filter(x => x && x.popularity);
+  const byPop = [...hs].sort((a,b) => a.popularity - b.popularity || a.horse_no - b.horse_no);
+  if (byPop.length < 6) return '';
+  const label = x => x.horse_no + '番 ' + esc(x.name || x.horse || '') + '（' + x.popularity + '人気）';
+  const isPrevGI = x => /G\s?1|Ｇ１|GI/.test(x.prev_class_label || '');
+  const isPrevLow = x => x.prev_class_label && !isPrevGI(x);
+  const top3 = byPop.slice(0,3), top6 = byPop.slice(0,6);
+  const ana = byPop.filter(x => x.popularity >= 7 && x.popularity <= 12 && isPrevGI(x)).slice(0,3);
+  const row2 = top6.filter(x => !isPrevLow(x));
+  const row3 = [...row2, ...ana.filter(x => !row2.includes(x))];
+  const trio = new Set(), tri = new Set();
+  for (const a of top3) for (const b of row2) for (const c of row3) {
+    if (a === b || b === c || a === c) continue;
+    trio.add([a.horse_no,b.horse_no,c.horse_no].sort((x,y)=>x-y).join('-'));
+  }
+  for (const a of top3) for (const b of [...top6, ...ana]) for (const c of top6) {
+    if (a === b || b === c || a === c) continue;
+    tri.add([a.horse_no,b.horse_no,c.horse_no].join('-'));
+  }
+  const badges = byPop.slice(0,12).map(x => {
+    const b = [];
+    if (isPrevGI(x)) b.push('前走GI');
+    if (isPrevLow(x)) b.push('⚠前走GII以下（過去10年3着内0/30）');
+    if (x.frame_no >= 7) b.push('⚠7〜8枠（過去10年1着0/40）');
+    if (x.running_style === '追込') b.push('⚠追込（4角後方連対3.4%）');
+    return b.length ? label(x) + '：' + b.join('・') : '';
+  }).filter(Boolean);
+  return '<div class="block"><div class="blocktitle">🧪 【検証参考】有馬記念 過去10年（2016-2025）傾向フィルタ＆仮想フォーメーション</div>' +
+    '<div class="small">※過去10年159頭の傾向集計に基づく検証用リファレンスです。本番モデル34.23の予測・買い目・精算には反映されていません。利益保証なし。</div>' +
+    '<div class="small">①市場ベースライン：3連複 軸 ' + label(byPop[0]) + ' － 相手 ' + byPop.slice(1,6).map(label).join(' / ') + '（10点・過去10年回収率50.1%）</div>' +
+    '<div class="small">②有馬特化3連複：1列目 ' + top3.map(label).join(' / ') + ' － 2列目 ' + row2.map(label).join(' / ') + ' － 3列目 ' + row3.map(label).join(' / ') + '（' + trio.size + '点・' + (trio.size*100).toLocaleString() + '円換算）</div>' +
+    '<div class="small">③有馬特化3連単：1着 ' + top3.map(label).join(' / ') + ' － 2着 ' + [...top6, ...ana].map(label).join(' / ') + ' － 3着 ' + top6.map(label).join(' / ') + '（' + tri.size + '点・' + (tri.size*100).toLocaleString() + '円換算）</div>' +
+    (ana.length ? '<div class="small">2着穴候補（7〜12人気・前走GI組）：' + ana.map(label).join(' / ') + '</div>' : '<div class="small">2着穴候補（7〜12人気・前走GI組）：データ上該当なし／前走格未取得の場合は中立扱い</div>') +
+    (badges.length ? '<div class="small">条件チェック：<br>' + badges.join('<br>') + '</div>' : '') +
+    '<div class="small">傾向：勝ち馬9/10が3人気以内、1人気は5-1-0-4（直近3年着外）、前走GII以下・7歳以上は過去10年3着内0。断定ではなく割引材料として扱ってください。</div></div>';
+}
+
 function gradeBadge(r) {
   let main = '';
   if (isSuper(r) && isCentralTurf(r)) main = '<span class="badge warn">モデル上位（中央芝・低信頼度注意）</span>';
@@ -2033,7 +2074,7 @@ function renderRace(r, i) {
       renderCandidates('💎 大穴候補（実オッズ）', r.longshots, 'longshot_reason', 'bad') +
       renderCandidates('📋 近走参考穴', r.form_outsiders || [], 'form_outsider_reason', '') +
       renderTickets(r) +
-      marketRefBlock(r) +
+      arimaRefBlock(r) + marketRefBlock(r) +
       renderSettlement(r) +
       '<details><summary>出走馬一覧・過去走データ</summary>' + renderHorses(r) +
         '<div class="small" style="margin-top:8px">' +
