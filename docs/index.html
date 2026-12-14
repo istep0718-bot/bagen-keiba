@@ -687,6 +687,34 @@ function arimaRefBlock(r) {
     '<div class="small">傾向：勝ち馬9/10が3人気以内、1人気は5-1-0-4（直近3年着外）、前走GII以下・7歳以上は過去10年3着内0。断定ではなく割引材料として扱ってください。</div></div>';
 }
 
+const TRACK_BIAS = [{"track_name": "園田", "surface": "ダート", "axis_type": "frame", "axis_value": "外枠", "sample_n_total": 623, "sample_n_first_half": 262, "sample_n_second_half": 361, "raw_top3_rate": 0.3644, "residual_lift": 0.069, "smoothed_residual_lift": 0.0659, "first_half_lift": 0.0632, "second_half_lift": 0.0733, "is_validated": true, "badge_label": "園田ダート・外枠 好走傾向 (+6.9%)"}, {"track_name": "高知", "surface": "ダート", "axis_type": "frame", "axis_value": "外枠", "sample_n_total": 379, "sample_n_first_half": 66, "sample_n_second_half": 313, "raw_top3_rate": 0.3509, "residual_lift": 0.0704, "smoothed_residual_lift": 0.0652, "first_half_lift": 0.0746, "second_half_lift": 0.0695, "is_validated": true, "badge_label": "高知ダート・外枠 好走傾向 (+7.0%)"}, {"track_name": "笠松", "surface": "ダート", "axis_type": "frame", "axis_value": "外枠", "sample_n_total": 274, "sample_n_first_half": 137, "sample_n_second_half": 137, "raw_top3_rate": 0.3613, "residual_lift": 0.0558, "smoothed_residual_lift": 0.0503, "first_half_lift": 0.074, "second_half_lift": 0.0376, "is_validated": true, "badge_label": "笠松ダート・外枠 好走傾向 (+5.6%)"}, {"track_name": "水沢", "surface": "ダート", "axis_type": "frame", "axis_value": "外枠", "sample_n_total": 613, "sample_n_first_half": 140, "sample_n_second_half": 473, "raw_top3_rate": 0.2431, "residual_lift": -0.0511, "smoothed_residual_lift": -0.0487, "first_half_lift": -0.072, "second_half_lift": -0.0449, "is_validated": true, "badge_label": "水沢ダート・外枠 不振傾向 (-5.1%)"}, {"track_name": "水沢", "surface": "ダート", "axis_type": "frame", "axis_value": "内枠", "sample_n_total": 515, "sample_n_first_half": 115, "sample_n_second_half": 400, "raw_top3_rate": 0.332, "residual_lift": 0.0506, "smoothed_residual_lift": 0.0478, "first_half_lift": 0.0761, "second_half_lift": 0.0433, "is_validated": true, "badge_label": "水沢ダート・内枠 好走傾向 (+5.1%)"}, {"track_name": "笠松", "surface": "ダート", "axis_type": "frame", "axis_value": "内枠", "sample_n_total": 220, "sample_n_first_half": 111, "sample_n_second_half": 109, "raw_top3_rate": 0.2364, "residual_lift": -0.0469, "smoothed_residual_lift": -0.0412, "first_half_lift": -0.0335, "second_half_lift": -0.0604, "is_validated": true, "badge_label": "笠松ダート・内枠 不振傾向 (-4.7%)"}, {"track_name": "東京", "surface": "芝", "axis_type": "frame", "axis_value": "内枠", "sample_n_total": 191, "sample_n_first_half": 59, "sample_n_second_half": 132, "raw_top3_rate": 0.178, "residual_lift": -0.0463, "smoothed_residual_lift": -0.0401, "first_half_lift": -0.0388, "second_half_lift": -0.0497, "is_validated": true, "badge_label": "東京芝・内枠 不振傾向 (-4.6%)"}, {"track_name": "福島", "surface": "芝", "axis_type": "frame", "axis_value": "中枠", "sample_n_total": 114, "sample_n_first_half": 59, "sample_n_second_half": 55, "raw_top3_rate": 0.1316, "residual_lift": -0.0501, "smoothed_residual_lift": -0.0397, "first_half_lift": -0.0251, "second_half_lift": -0.0769, "is_validated": true, "badge_label": "福島芝・中枠 不振傾向 (-5.0%)"}, {"track_name": "福島", "surface": "ダート", "axis_type": "frame", "axis_value": "中枠", "sample_n_total": 98, "sample_n_first_half": 48, "sample_n_second_half": 50, "raw_top3_rate": 0.1735, "residual_lift": -0.046, "smoothed_residual_lift": -0.0352, "first_half_lift": -0.0459, "second_half_lift": -0.0461, "is_validated": true, "badge_label": "福島ダート・中枠 不振傾向 (-4.6%)"}, {"track_name": "高知", "surface": "ダート", "axis_type": "frame", "axis_value": "中枠", "sample_n_total": 363, "sample_n_first_half": 62, "sample_n_second_half": 301, "raw_top3_rate": 0.2424, "residual_lift": -0.0351, "smoothed_residual_lift": -0.0324, "first_half_lift": -0.0384, "second_half_lift": -0.0344, "is_validated": true, "badge_label": "高知ダート・中枠 不振傾向 (-3.5%)"}, {"track_name": "東京", "surface": "芝", "axis_type": "frame", "axis_value": "中枠", "sample_n_total": 199, "sample_n_first_half": 62, "sample_n_second_half": 137, "raw_top3_rate": 0.2362, "residual_lift": 0.036, "smoothed_residual_lift": 0.0313, "first_half_lift": 0.0215, "second_half_lift": 0.0425, "is_validated": true, "badge_label": "東京芝・中枠 好走傾向 (+3.6%)"}, {"track_name": "高知", "surface": "ダート", "axis_type": "frame", "axis_value": "内枠", "sample_n_total": 319, "sample_n_first_half": 57, "sample_n_second_half": 262, "raw_top3_rate": 0.2853, "residual_lift": -0.033, "smoothed_residual_lift": -0.0302, "first_half_lift": -0.0283, "second_half_lift": -0.034, "is_validated": true, "badge_label": "高知ダート・内枠 不振傾向 (-3.3%)"}, {"track_name": "金沢", "surface": "ダート", "axis_type": "style", "axis_value": "逃げ・先行", "sample_n_total": 238, "sample_n_first_half": 58, "sample_n_second_half": 180, "raw_top3_rate": 0.4244, "residual_lift": 0.0337, "smoothed_residual_lift": 0.0299, "first_half_lift": 0.0102, "second_half_lift": 0.0412, "is_validated": true, "badge_label": "金沢ダート・逃げ・先行 好走傾向 (+3.4%)"}, {"track_name": "園田", "surface": "ダート", "axis_type": "frame", "axis_value": "中枠", "sample_n_total": 566, "sample_n_first_half": 242, "sample_n_second_half": 324, "raw_top3_rate": 0.2562, "residual_lift": -0.0296, "smoothed_residual_lift": -0.0282, "first_half_lift": -0.0025, "second_half_lift": -0.0499, "is_validated": true, "badge_label": "園田ダート・中枠 不振傾向 (-3.0%)"}, {"track_name": "福島", "surface": "ダート", "axis_type": "frame", "axis_value": "内枠", "sample_n_total": 98, "sample_n_first_half": 48, "sample_n_second_half": 50, "raw_top3_rate": 0.2041, "residual_lift": 0.031, "smoothed_residual_lift": 0.0237, "first_half_lift": 0.031, "second_half_lift": 0.031, "is_validated": true, "badge_label": "福島ダート・内枠 好走傾向 (+3.1%)"}];
+function trackBiasBlock(r) {
+  /* 場別傾向バッジ（2026-12-15 Gemini判定）：validated15件のみ、参考表示。本番スコア非干渉。 */
+  const hs = Array.isArray(r.horses) ? r.horses : [];
+  if (!hs.length) return '';
+  const hits = [];
+  for (const b of TRACK_BIAS) {
+    if (b.track_name !== r.course || b.surface !== r.surface) continue;
+    const matched = hs.filter(x => {
+      if (b.axis_type === 'frame') {
+        const rel = x.horse_no <= hs.length/3 ? '内枠' : x.horse_no <= 2*hs.length/3 ? '中枠' : '外枠';
+        return rel === b.axis_value;
+      }
+      if (b.axis_type === 'style') {
+        const st = (x.running_style === '逃げ' || x.running_style === '先行') ? '逃げ・先行' : x.running_style;
+        return st === b.axis_value;
+      }
+      return false;
+    });
+    if (matched.length) hits.push(b.badge_label + '（n=' + b.sample_n_total + '・前後半一致）対象：' +
+      matched.map(x => x.horse_no + '番').join(' '));
+  }
+  if (!hits.length) return '';
+  return '<div class="block"><div class="blocktitle">🧪 場別傾向（検証参考・人気調整済み残差）</div>' +
+    hits.map(x => '<div class="small">' + esc(x) + '</div>').join('') +
+    '<div class="small">過去2,422Rの前半/後半で再現した傾向のみ表示。本番モデル34.23の順位・買い目には反映されていません。</div></div>';
+}
+
 function gradeBadge(r) {
   let main = '';
   if (isSuper(r) && isCentralTurf(r)) main = '<span class="badge warn">モデル上位（中央芝・低信頼度注意）</span>';
@@ -2075,7 +2103,7 @@ function renderRace(r, i) {
       renderCandidates('💎 大穴候補（実オッズ）', r.longshots, 'longshot_reason', 'bad') +
       renderCandidates('📋 近走参考穴', r.form_outsiders || [], 'form_outsider_reason', '') +
       renderTickets(r) +
-      arimaRefBlock(r) + marketRefBlock(r) +
+      trackBiasBlock(r) + arimaRefBlock(r) + marketRefBlock(r) +
       renderSettlement(r) +
       '<details><summary>出走馬一覧・過去走データ</summary>' + renderHorses(r) +
         '<div class="small" style="margin-top:8px">' +
