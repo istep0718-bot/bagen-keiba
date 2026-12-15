@@ -3336,6 +3336,22 @@ def finalize_recommended_grade(race_grade, bet_eligible):
     return race_grade
 
 
+def hybrid_lines(ranked, a, b, c, x):
+    """2026-12-15 Gemini判定・オーナー承認の2層制。
+    A型(モデル1位=1人気&単勝1.8倍以下): 複勝700+3連複600+3連単200=1500円。的中85%超の柱。
+    B型(その他): 3連複600+3連単300=900円。負け最小・当たればプラス。"""
+    axis = ranked[0] if ranked else {}
+    if axis.get("popularity") == 1 and (axis.get("odds") or 99) <= 1.8:
+        return [("place", [a], 700),
+                ("trio", sorted([a, b, c]), 300),
+                ("trio", sorted([a, b, x]), 300),
+                ("trifecta", [a, b, c], 200)]
+    return [("trio", sorted([a, b, c]), 400),
+            ("trio", sorted([a, b, x]), 200),
+            ("trifecta", [a, b, c], 200),
+            ("trifecta", [a, x, b], 100)]
+
+
 def build_tickets(ranked, outsiders, verified):
     if not verified or len(ranked) < 3:
         return []
@@ -3350,28 +3366,18 @@ def build_tickets(ranked, outsiders, verified):
         # 2026-12-15 オーナー承認で凍結前倒し解除（買い目配分のみ）。
         # Gemini協議＋2425Rシミュレーション: 3連複2:3連単1集中で
         # ROI72.6%・的中時マイナス9.8%（現行71.0%/60.7%）。
-        lines = [
-            ("trio", sorted([a, b, c]), 600),
-            ("trio", sorted([a, b, outsider]), 400),
-            ("trifecta", [a, outsider, b], 300),
-            ("trifecta", [a, b, c], 200),
-        ]
+        lines = hybrid_lines(ranked, a, b, c, outsider)
         pattern = "B"
         label = "パターンB（参考穴候補を含む紙上買い目）"
         note = "オッズ未取得時は配当妙味を評価していない。実購入禁止・利益保証なし。"
     else:
-        lines = [
-            ("trio", sorted([a, b, c]), 700),
-            ("trio", sorted([a, b, d]), 500),
-            ("trifecta", [a, b, c], 400),
-            ("trifecta", [a, b, d], 300),
-        ]
+        lines = hybrid_lines(ranked, a, b, c, d)
         pattern = "A"
         label = "パターンA（上位評価中心）"
         note = "取得情報に基づく紙上シミュレーション。実購入は行わない。"
     names = {
         "win": "単勝", "quinella": "馬連", "trio": "3連複",
-        "wide": "ワイド", "trifecta": "3連単",
+        "wide": "ワイド", "trifecta": "3連単", "place": "複勝",
     }
     items = []
     for typ, hs, stake in lines:
@@ -3927,6 +3933,9 @@ def settle_tickets(tickets, finishes, payouts):
         if typ == "win":
             finish_hit = hs[0] == top1
             payout = payouts["win"].get(str(hs[0]), 0)
+        elif typ == "place":
+            finish_hit = hs[0] in top3
+            payout = payouts.get("place", {}).get(str(hs[0]), 0)
         elif typ == "quinella":
             finish_hit = len(hs) == 2 and set(hs) == top2
             payout = payouts["quinella"].get(key, 0)
