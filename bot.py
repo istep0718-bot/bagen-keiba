@@ -4447,6 +4447,26 @@ def save_history_file(history):
     除外する。呼び出し側の history dict 自体は変更しない。
     """
     payload = {k: v for k, v in history.items() if k not in CACHE_KEYS}
+    # 2026-12-15 整理: 精算済みで14日以上前のレースは重い中間記録を落とす
+    # (集計に必要な settled_lines / 各shadow精算 / frozen_prediction.all_horses は保持)
+    try:
+        import datetime as _dt
+        cutoff = (_dt.date.today() - _dt.timedelta(days=14)).isoformat()
+        heavy = ("odds_snapshots", "phase1_sel_tickets", "stake_shadow",
+                 "alloc_d", "kind_pattern_shadow", "hybrid_shadow_tickets",
+                 "hybrid_shadow_meta", "last_top6")
+        snaps = payload.get("snapshots") or {}
+        payload["snapshots"] = {}
+        for rid, snap in snaps.items():
+            if (isinstance(snap, dict) and snap.get("settlement_complete")
+                    and (snap.get("date") or "") < cutoff):
+                snap = {k: v for k, v in snap.items() if k not in heavy}
+                fp = snap.get("frozen_prediction")
+                if isinstance(fp, dict) and "top5" in fp and fp.get("all_horses"):
+                    snap["frozen_prediction"] = {k: v for k, v in fp.items() if k != "top5"}
+            payload["snapshots"][rid] = snap
+    except Exception:
+        pass
     save_json(HISTORY, payload)
 
 
