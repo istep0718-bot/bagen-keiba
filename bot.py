@@ -3347,26 +3347,24 @@ def build_tickets(ranked, outsiders, verified):
         # v34.5: 配分を S3a（実績ROIシフト）へ。単勝400→200、馬連[本命-対抗]300→200、
         # 馬連[本命-3番手]200→300、3連複[本命軸]300→400、3連複[穴絡み]100→200。
         # ワイド・夢枠（3連単）は据え置き。合計 ¥1,500 は不変。
+        # 2026-12-15 オーナー承認で凍結前倒し解除（買い目配分のみ）。
+        # Gemini協議＋2425Rシミュレーション: 3連複2:3連単1集中で
+        # ROI72.6%・的中時マイナス9.8%（現行71.0%/60.7%）。
         lines = [
-            ("win", [a], 200),
-            ("quinella", sorted([a, b]), 200),
-            ("quinella", sorted([a, c]), PATTERN_B_QUINELLA_3RD_YEN),
-            ("trio", sorted([a, b, c]), 400),
-            ("trio", sorted([a, b, outsider]), PATTERN_B_TRIO_OUTSIDER_YEN),
-            ("wide", sorted([a, outsider]), 100),
-            ("trifecta", [a, outsider, b], 100),
+            ("trio", sorted([a, b, c]), 600),
+            ("trio", sorted([a, b, outsider]), 400),
+            ("trifecta", [a, outsider, b], 300),
+            ("trifecta", [a, b, c], 200),
         ]
         pattern = "B"
         label = "パターンB（参考穴候補を含む紙上買い目）"
         note = "オッズ未取得時は配当妙味を評価していない。実購入禁止・利益保証なし。"
     else:
         lines = [
-            ("win", [a], 500),
-            ("quinella", sorted([a, b]), 300),
-            ("quinella", sorted([a, c]), 300),
-            ("trio", sorted([a, b, c]), 600),
-            ("wide", sorted([a, d]), 100),
-            ("wide", sorted([b, d]), 100),
+            ("trio", sorted([a, b, c]), 700),
+            ("trio", sorted([a, b, d]), 500),
+            ("trifecta", [a, b, c], 400),
+            ("trifecta", [a, b, d], 300),
         ]
         pattern = "A"
         label = "パターンA（上位評価中心）"
