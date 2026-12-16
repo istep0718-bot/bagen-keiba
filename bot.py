@@ -3342,14 +3342,67 @@ def hybrid_lines(ranked, a, b, c, x):
     B型(その他): 3連複600+3連単300=900円。負け最小・当たればプラス。"""
     axis = ranked[0] if ranked else {}
     if axis.get("popularity") == 1 and (axis.get("odds") or 99) <= 1.8:
-        return [("place", [a], 700),
+        base = [("place", [a], 700),
                 ("trio", sorted([a, b, c]), 300),
                 ("trio", sorted([a, b, x]), 300),
                 ("trifecta", [a, b, c], 200)]
-    return [("trio", sorted([a, b, c]), 400),
-            ("trio", sorted([a, b, x]), 200),
-            ("trifecta", [a, b, c], 200),
-            ("trifecta", [a, x, b], 100)]
+    else:
+        base = [("trio", sorted([a, b, c]), 400),
+                ("trio", sorted([a, b, x]), 200),
+                ("trifecta", [a, b, c], 200),
+                ("trifecta", [a, x, b], 100)]
+    return trigami_guard(ranked, base)
+
+
+def trigami_guard(ranked, lines):
+    """2026-12-17 Gemini協議・オーナー指示で本番実装。トリガミ対策レイヤー。
+    単勝オッズからHarville近似で各買い目の推定オッズを出し、
+    合成オッズ1.25未満の安い目を削り、100円単位ミニマックス・ダッチングで
+    最低払戻を最大化する。総額は不変。3連複・3連単は各1点以上残す。
+    オッズ不明時は現行配分のまま。"""
+    odds = {h.get("horse_no"): h.get("odds") for h in ranked if h.get("odds")}
+    if len(odds) < 3:
+        return lines
+    prob = {n: 1.0 / o for n, o in odds.items() if o and o > 1}
+    tot = sum(prob.values())
+    if tot <= 0:
+        return lines
+    prob = {n: v / tot for n, v in prob.items()}
+    def est(typ, hs):
+        ps = [prob.get(n, 0.01) for n in hs]
+        if typ == "place":
+            return max(1.0, 1.0 / max(0.05, min(0.95, ps[0] * 2.2)))
+        if typ == "trio":
+            import itertools
+            pr = 0.0
+            for perm in itertools.permutations(ps):
+                pr += perm[0] * perm[1] / max(1e-9, 1 - perm[0]) * perm[2] / max(1e-9, 1 - perm[0] - perm[1])
+            return 1.0 / pr if pr > 0 else 999.0
+        if typ == "trifecta":
+            pr = ps[0] * ps[1] / max(1e-9, 1 - ps[0]) * ps[2] / max(1e-9, 1 - ps[0] - ps[1])
+            return 1.0 / pr if pr > 0 else 999.0
+        return 999.0
+    budget = sum(st for _, _, st in lines)
+    cand = [(typ, hs, est(typ, hs)) for typ, hs, _ in lines]
+    # 合成オッズゲート: 安い目から削る（各券種1点は残す）
+    while len(cand) > 2:
+        syn = 1.0 / sum(1.0 / o for _, _, o in cand)
+        if syn >= 1.25:
+            break
+        cand_sorted = sorted(cand, key=lambda z: z[2])
+        removed = False
+        for item in cand_sorted:
+            if sum(1 for z in cand if z[0] == item[0]) > 1:
+                cand.remove(item); removed = True; break
+        if not removed:
+            break
+    # 100円単位ミニマックス・ダッチング
+    stakes = [100] * len(cand)
+    remain = budget - sum(stakes)
+    while remain >= 100:
+        i = min(range(len(cand)), key=lambda i: stakes[i] * cand[i][2])
+        stakes[i] += 100; remain -= 100
+    return [(cand[i][0], cand[i][1], stakes[i]) for i in range(len(cand))]
 
 
 def build_tickets(ranked, outsiders, verified):
