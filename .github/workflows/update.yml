@@ -3,10 +3,13 @@ name: BAGEN Keiba Data Update
 on:
   workflow_dispatch:
   schedule:
-    - cron: "7,22,37,52 * * * *"
-    - cron: "12,27,42,57 * * * *"
-
-permissions:
+    - cron: "0 23 * * *"
+    - cron: "0 3 * * *"
+    - cron: "0 6 * * *"
+    - cron: "0 9 * * *"
+    - cron: "0 13 * * *"
+    
+    permissions:
   contents: write
 
 concurrency:
