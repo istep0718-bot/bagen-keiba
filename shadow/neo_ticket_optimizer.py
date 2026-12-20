@@ -67,3 +67,39 @@ def metrics(rows):
             "avg_hit_payout":round(sum(r[1] for r in hits)/len(hits)) if hits else 0,
             "plus_rate_pct":round(sum(1 for s,p in rows if p>s)/len(rows)*100,1) if rows else None,
             "avg_stake":round(stake/len(rows)) if rows else 0,"max_dd":dd}
+
+def floor_tilt(ranked, lines, kind="地方", tier="B"):
+    """Gemini協議2026-12-20: A型複勝廃止、フロア確保+本線傾斜、EV表示。
+    A型フロア1.2倍/B型1.3倍、ヘアカット地方0.90/中央0.85。
+    戻り: lines, ev_yen, hit_profit_avg, min_profit, trigami_prob_pct, skip理由"""
+    h=0.90 if kind=="地方" else 0.85
+    floor=1.2 if tier=="A" else 1.3
+    cand=[(t,hs,st,est_odds(ranked,t,hs)*h) for t,hs,st in lines if t!="place"]
+    if not cand: return [],0,0,0,0,"no_lines"
+    total=sum(st for _,_,st,_ in cand)
+    # フロア未達の安い目を削る(必須券種は残す)
+    while True:
+        bad=[x for x in cand if x[2]*x[3]<total*floor and sum(1 for y in cand if y[0]==x[0])>1]
+        if not bad: break
+        cand.remove(min(bad,key=lambda x:x[3])); total=sum(st for _,_,st,_ in cand)
+    # 本線傾斜: 余りをEV最高目へ(予算は元の総額上限)
+    budget=sum(st for _,_,st in lines if _!="place") or total
+    stakes=[st for _,_,st,_ in cand]
+    while sum(stakes)+100<=budget:
+        i=max(range(len(cand)),key=lambda i:cand[i][3])
+        stakes[i]+=100
+    out=[(cand[i][0],cand[i][1],stakes[i]) for i in range(len(cand))]
+    S=sum(stakes)
+    # 状態ベース簡易EV: 各目の的中確率=1/推定オッズ(控除前近似)
+    ev=-S; hit_p=0; hit_profit=0; trig_p=0; min_profit=None
+    for i,(t,hs,st,o) in enumerate(cand):
+        p=1.0/max(o,1.01); w=stakes[i]*o
+        ev+=p*w; hit_p+=p; hit_profit+=p*(w-S)
+        if w<S: trig_p+=p
+        min_profit=w-S if min_profit is None else min(min_profit,w-S)
+    hit_avg=hit_profit/hit_p if hit_p else 0
+    trig_pct=trig_p/hit_p*100 if hit_p else 0
+    skip=None
+    if ev<0: skip="ev_negative"
+    if trig_pct>10: skip="trigami_prob_over_10"
+    return out,round(ev),round(hit_avg),round(min_profit or 0),round(trig_pct,1),skip
