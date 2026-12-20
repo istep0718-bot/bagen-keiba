@@ -35,3 +35,12 @@ def gate(ranked, surface, field_size, is_obstacle=False, is_debut=False):
     limit=3 if surface=='芝' else 5
     if (axis.get('popularity') or 99)>limit: return False,'axis_unstable'
     return True,'ok'
+
+def orthogonalize(xs, market):
+    """市場直交化: x - beta*M (Gemini協議2026-12-20 Step1)"""
+    n=len(xs)
+    if n==0: return []
+    mx=sum(xs)/n; mm=sum(market)/n
+    var=sum((m-mm)**2 for m in market) or 1
+    beta=sum((xs[i]-mx)*(market[i]-mm) for i in range(n))/var
+    return [xs[i]-beta*market[i] for i in range(n)]
