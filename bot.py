@@ -3449,6 +3449,117 @@ def build_tickets(ranked, outsiders, verified):
     }]
 
 
+
+def build_floor_tilt_shadow(ranked, tickets, kind):
+    """2026-12-20 オーナー指示: トリガミ解決（フロア確保＋本線傾斜）shadow。
+    本番買い目の3連複・3連単の組み合わせを使い、複勝を外し
+    A型(軸1人気&1.8倍以下)1200円/B型900円で配分し直す。
+    状態ベースEV・的中時プラス・トリガミ確率・見送りフラグを記録。
+    全レース記録し、見送りはフラグのみ（買い目は精算比較用に残す）。
+    本番の選定・買い目・34.23には一切使わない。失敗時は []。"""
+    try:
+        if not tickets or not ranked or len(ranked) < 3:
+            return []
+        import itertools as _it, math as _math
+        axis = ranked[0]
+        tier = "A" if (axis.get("popularity") == 1 and (axis.get("odds") or 99) <= 1.8) else "B"
+        budget = 1200 if tier == "A" else 900
+        floor = 1.2 if tier == "A" else 1.3
+        haircut = 0.90 if kind == "地方" else 0.85
+        src = [x for x in (tickets[0].get("line_items") or [])
+               if x.get("type") in ("trio", "trifecta")]
+        if not src:
+            return []
+        odds = {h["horse_no"]: h["odds"] for h in ranked if h.get("odds")}
+        raw = {n: 1.0/o for n, o in odds.items() if o and o > 1}
+        tot = sum(raw.values())
+        mkt = {n: v/tot for n, v in raw.items()} if tot > 0 else {}
+        vals = [(h["horse_no"], float(h.get("score", 0.0))) for h in ranked]
+        mx = max(v for _, v in vals)
+        ex = {n: _math.exp((v-mx)/6.51) for n, v in vals}
+        mdl = {n: v/sum(ex.values()) for n, v in ex.items()}
+        def harv(prob, order):
+            a, b, c = (prob.get(n, 0.0) for n in order)
+            if a <= 0 or b <= 0 or c <= 0:
+                return 0.0
+            return a*b/max(1e-9, 1-a)*c/max(1e-9, 1-a-b)
+        def est(typ, hs):
+            if typ == "trio":
+                pr = sum(harv(mkt, p) for p in _it.permutations(hs))
+                return 0.75/pr*haircut if pr > 0 else 999.0
+            pr = harv(mkt, tuple(hs))
+            return 0.725/pr*haircut if pr > 0 else 999.0
+        cand = [(x["type"], list(x["horses"]), est(x["type"], x["horses"])) for x in src]
+        horses = [h["horse_no"] for h in ranked]
+        hit_states = []
+        for order in _it.permutations(horses, 3):
+            paying = [i for i, (t, hs, _) in enumerate(cand)
+                      if (t == "trio" and set(hs) == set(order))
+                      or (t == "trifecta" and tuple(hs) == order)]
+            if paying:
+                hit_states.append(paying)
+        stakes = [100]*len(cand)
+        def min_pay(st):
+            return min(sum(st[i]*cand[i][2] for i in p) for p in hit_states)
+        while sum(stakes)+100 <= budget and hit_states and min_pay(stakes) < budget*floor:
+            bi = max(range(len(cand)),
+                     key=lambda i: min_pay([s+(100 if j == i else 0) for j, s in enumerate(stakes)]))
+            stakes[bi] += 100
+        def line_ev(i):
+            t, hs, o = cand[i]
+            pr = (sum(harv(mdl, p) for p in _it.permutations(hs)) if t == "trio"
+                  else harv(mdl, tuple(hs)))
+            return pr*o
+        order_i = sorted(range(len(cand)), key=line_ev, reverse=True)
+        while sum(stakes)+100 <= budget:
+            placed = False
+            for i in order_i:
+                if stakes[i]+100 <= budget*0.45+100:
+                    stakes[i] += 100; placed = True; break
+            if not placed:
+                break
+        total = sum(stakes)
+        payouts = [stakes[i]*cand[i][2] for i in range(len(cand))]
+        ev = -float(total); hit_p = hit_profit = trig_p = 0.0; min_profit = None
+        for order in _it.permutations(horses, 3):
+            p = harv(mdl, order)
+            if p <= 0:
+                continue
+            w = sum(payouts[i] for i, (t, hs, _) in enumerate(cand)
+                    if (t == "trio" and set(hs) == set(order))
+                    or (t == "trifecta" and tuple(hs) == order))
+            ev += p*w
+            if w > 0:
+                hit_p += p; hit_profit += p*(w-total)
+                if w < total:
+                    trig_p += p
+                min_profit = w-total if min_profit is None else min(min_profit, w-total)
+        exp_roi = round((ev+total)/total*100, 1) if total else None
+        trig_pct = round(trig_p/hit_p*100, 1) if hit_p else 0.0
+        gate = 102.0 if kind == "地方" else 115.0
+        skip = None
+        if exp_roi is None or exp_roi < gate:
+            skip = "ev_below_gate"
+        elif trig_pct > 10:
+            skip = "trigami_prob_over_10"
+        names = {"trio": "3連複", "trifecta": "3連単"}
+        items = [{"type": cand[i][0], "horses": cand[i][1], "stake_yen": stakes[i],
+                  "label": f"{names[cand[i][0]]} "
+                           f"{'→'.join(map(str, cand[i][1])) if cand[i][0]=='trifecta' else '-'.join(map(str, cand[i][1]))} "
+                           f"({stakes[i]}円)"} for i in range(len(cand))]
+        return [{
+            "pattern_type": tier, "pattern": f"フロア傾斜shadow（{tier}型）",
+            "cost_yen": total, "lines": [x["label"] for x in items],
+            "line_items": items,
+            "note": "2026-12-20 トリガミ解決shadow。全レース記録・見送りはフラグのみ。本番不使用。",
+            "skip_flag": skip, "ev_yen": round(ev), "expected_roi_pct": exp_roi,
+            "hit_profit_avg": round(hit_profit/hit_p) if hit_p else 0,
+            "min_profit": round(min_profit) if min_profit is not None else None,
+            "trigami_prob_pct": trig_pct, "tier": tier,
+        }]
+    except Exception:
+        return []
+
 def build_kind_pattern_shadow(ranked, outsiders, verified, kind, runner_count):
     """v34.17: 種別専用買い方の shadow 買い目（計測専用・本番不使用）。
     現行パターンA/Bと同じ馬の組み合わせ・同じ総額のまま、配分だけを
@@ -4074,6 +4185,9 @@ def fetch_and_settle_result(race, source):
             if race.get("alloc_d"):
                 race["alloc_d_settlement"] = settle_tickets(
                     race.get("alloc_d") or [], finishes, payouts)
+            if race.get("floor_tilt_shadow"):
+                race["floor_tilt_settlement"] = settle_tickets(
+                    race.get("floor_tilt_shadow") or [], finishes, payouts)
             # v34.20: 金額の強弱 shadow も本体と同じ精算経路
             # （settle_tickets）で精算し、現行（一律額）と並走比較
             # できるようにする。買い目が無いレースでは None のまま。
@@ -4286,6 +4400,7 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     # v34.19: 配分D shadow（馬連寄せ配分。買い目の組み合わせ・総額は
     # 現行パターンA/Bと同一）。本番の買い目・配分には一切使わない。
     alloc_d = build_alloc_d_tickets(ranked, outsiders, verified)
+    floor_tilt_shadow = build_floor_tilt_shadow(ranked, tickets, kind)
     # v34.20: 金額の強弱 shadow（総額の段階化。配分比率・買い目の
     # 組み合わせは現行パターンA/Bと同一で、段階は最終グレードと
     # 種別で決める）。本番の買い目・配分には一切使わない。
@@ -4365,6 +4480,8 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
         # v34.19: 配分D shadow（買い目と精算結果。計測専用）
         "alloc_d": alloc_d,
         "alloc_d_settlement": None,
+        "floor_tilt_shadow": floor_tilt_shadow,
+        "floor_tilt_settlement": None,
         # v34.20: 金額の強弱 shadow（買い目と精算結果。計測専用）
         "stake_shadow": stake_shadow,
         "stake_shadow_settlement": None,
@@ -5106,6 +5223,8 @@ def update_snapshot(snapshots, race):
         # v34.19: 配分D shadow（買い目と精算結果を保存。計測専用）
         "alloc_d": race.get("alloc_d") or old.get("alloc_d") or [],
         "alloc_d_settlement": race.get("alloc_d_settlement") or old.get("alloc_d_settlement"),
+        "floor_tilt_shadow": race.get("floor_tilt_shadow") or old.get("floor_tilt_shadow") or [],
+        "floor_tilt_settlement": race.get("floor_tilt_settlement") or old.get("floor_tilt_settlement"),
         # v34.20: 金額の強弱 shadow（買い目と精算結果を保存。計測専用）
         "stake_shadow": race.get("stake_shadow") or old.get("stake_shadow") or [],
         "stake_shadow_settlement": race.get("stake_shadow_settlement") or old.get("stake_shadow_settlement"),
