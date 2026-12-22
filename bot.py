@@ -3342,10 +3342,11 @@ def hybrid_lines(ranked, a, b, c, x):
     B型(その他): 3連複600+3連単300=900円。負け最小・当たればプラス。"""
     axis = ranked[0] if ranked else {}
     if axis.get("popularity") == 1 and (axis.get("odds") or 99) <= 1.8:
-        base = [("place", [a], 700),
-                ("trio", sorted([a, b, c]), 300),
+        # 2026-12-22 オーナー指示: A型から複勝を外す(当たっても±0/外れ-700)
+        base = [("trio", sorted([a, b, c]), 400),
                 ("trio", sorted([a, b, x]), 300),
-                ("trifecta", [a, b, c], 200)]
+                ("trifecta", [a, b, c], 300),
+                ("trifecta", [a, x, b], 200)]
     else:
         base = [("trio", sorted([a, b, c]), 400),
                 ("trio", sorted([a, b, x]), 200),
