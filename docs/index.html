@@ -389,6 +389,7 @@ ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 
 <section data-panel="races" style="display:none">
 <div class="sectionhead"><h2>レース一覧</h2><span class="small" id="raceCount">—</span></div>
+<div id="skipSummary"></div>
 <div class="tabs">
 <button class="tab active" type="button" data-day="today">本日のレース</button>
 <button class="tab" type="button" data-day="tomorrow">翌日おすすめ</button>
@@ -625,6 +626,65 @@ function stakeBadge(r) {
   return '<span class="badge warn">推奨額×0.5（タイム不一致）</span>';
 }
 
+
+function skipInfo(r) {
+  /* 見送り表示（2026-12-27 閣下指示）：最強版ガード見送りとゲート外を
+     理由・最低利益・トリガミ確率つきで明示する。表示専用、買い目不変。 */
+  const t = (Array.isArray(r.tickets) && r.tickets[0]) || {};
+  const flag = t.skip_flag || null;
+  if (!flag && r.bet_eligible !== false) return null;
+  const yenS = v => (v == null ? '算出不可' : (v >= 0 ? '+' : '') + Number(v).toLocaleString() + '円');
+  let label, reason;
+  if (flag === 'floor_unmet_skip') {
+    label = '⛔ 見送り（フロア未達）';
+    reason = '当たっても最低払戻が薄い（推定払戻比 ' +
+      (t.min_payout_ratio_est == null ? '算出不可' : Number(t.min_payout_ratio_est).toFixed(3) + '倍') +
+      ' ＜ 必要 ' + (t.floor_ratio_required == null ? '—' : Number(t.floor_ratio_required).toFixed(2) + '倍') +
+      '）ため買わない。最低利益推定 ' + yenS(t.min_profit_est_yen) +
+      '／トリガミ確率 ' + (t.trigami_prob_pct_est == null ? '算出不可' : Number(t.trigami_prob_pct_est).toFixed(1) + '%') +
+      '／EV推定 ' + yenS(t.ev_yen_est) + '。';
+  } else if (flag === 'odds_missing_floor_unverified') {
+    label = '⛔ 見送り（オッズ欠測）';
+    reason = 'オッズ未取得で最低払戻を検証できないため買わない。' +
+      '最低利益・トリガミ確率：算出不可（推測で埋めない）。';
+  } else {
+    label = '⛔ 見送り（ゲート外）';
+    reason = '本精算対象外。理由：' + ((r.gate_reasons || []).join('・') || 'ゲート条件未達') + '。';
+  }
+  const other = (r.gate_reasons || []).filter(g => !String(g).startsWith('最強版ガード見送り'));
+  if (flag && other.length) reason += ' その他ゲート：' + other.join('・') + '。';
+  return { flag, label, reason };
+}
+function skipBadge(r) {
+  const s = skipInfo(r);
+  return s ? '<span class="badge warn">' + esc(s.label) + '</span>' : '';
+}
+function skipBlock(r) {
+  const s = skipInfo(r);
+  if (!s) return '';
+  return '<div class="block"><div class="blocktitle">' + esc(s.label) + ' ― このレースは買わない</div>' +
+    '<div class="small">' + esc(s.reason) + ' 表示中の買い目は記録用で、本精算には含まれません。</div></div>';
+}
+function renderSkipSummary() {
+  const el = $('skipSummary');
+  if (!el || !DATA) return;
+  const pool = [...(DATA.races || []), ...(DATA.tomorrow_races || [])];
+  const infos = pool.map(r => ({ r, s: skipInfo(r) })).filter(x => x.s);
+  const floor = infos.filter(x => x.s.flag === 'floor_unmet_skip');
+  const odds = infos.filter(x => x.s.flag === 'odds_missing_floor_unverified');
+  const gate = infos.filter(x => !x.s.flag);
+  const line = x => '<div class="small">⛔ ' + esc(x.r.date || '') + ' ' + esc(x.r.course || '') + ' ' +
+    esc(x.r.race_no ?? '—') + 'R ' + esc(x.r.name || '') + ' ― ' + esc(x.s.label.replace('⛔ 見送り', '')) +
+    '：' + esc(x.s.reason) + '</div>';
+  el.innerHTML = '<div class="block"><div class="blocktitle">⛔ 見送りレース一覧（買わないレースと理由）</div>' +
+    '<div class="small">全' + pool.length + 'R中、買う ' + (pool.length - infos.length) + 'R／見送り ' + infos.length +
+    'R（フロア未達 ' + floor.length + 'R・オッズ欠測 ' + odds.length + 'R・その他ゲート外 ' + gate.length + 'R）。' +
+    '見送りレースの買い目は記録用表示で、本精算には含まれません。</div>' +
+    floor.map(line).join('') + odds.map(line).join('') +
+    (gate.length ? '<div class="small">その他ゲート外 ' + gate.length + 'R の理由は各レースカードに記載。</div>' : '') +
+    '</div>';
+}
+
 function marketRefBlock(r) {
   /* 別枠・検証参考（2026-12-13 Gemini判定で組み込み）：中央芝のみ。
      SHD_CHU_TURF_MKT_3F10 = 1人気軸-2〜6人気相手 3連複10点。
@@ -721,7 +781,7 @@ function gradeBadge(r) {
   else if (isSuper(r)) main = '<span class="badge super">✨ 超おすすめ</span>';
   else if (r.race_grade === '注目レース') main = '<span class="badge rec">注目レース</span>';
   else if (r.is_recommended) main = '<span class="badge gold">おすすめ</span>';
-  return main + riskBadges(r) + stakeBadge(r);
+  return main + riskBadges(r) + stakeBadge(r) + skipBadge(r);
 }
 
 /* ===== オカルト注目バッジ（表示専用・選定には無関係） ===== */
@@ -2102,7 +2162,7 @@ function renderRace(r, i) {
       renderCandidates('🎯 穴候補（実オッズ）', r.outsiders, 'outsider_reason', 'good') +
       renderCandidates('💎 大穴候補（実オッズ）', r.longshots, 'longshot_reason', 'bad') +
       renderCandidates('📋 近走参考穴', r.form_outsiders || [], 'form_outsider_reason', '') +
-      renderTickets(r) +
+      renderTickets(r) + skipBlock(r) +
       trackBiasBlock(r) + arimaRefBlock(r) + marketRefBlock(r) +
       renderSettlement(r) +
       '<details><summary>出走馬一覧・過去走データ</summary>' + renderHorses(r) +
@@ -2132,6 +2192,7 @@ function render() {
   } else {
     $('raceList').innerHTML = a.map(renderRace).join('');
   }
+  renderSkipSummary();
   if (typeof renderSuper === 'function') renderSuper();
   if (typeof renderG1Special === 'function') renderG1Special();
 }
