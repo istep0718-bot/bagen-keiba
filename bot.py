@@ -3336,13 +3336,14 @@ def finalize_recommended_grade(race_grade, bet_eligible):
     return race_grade
 
 
-def hybrid_lines(ranked, a, b, c, x):
-    """2026-12-15 Gemini判定・オーナー承認の2層制。
-    A型(モデル1位=1人気&単勝1.8倍以下): 複勝700+3連複600+3連単200=1500円。的中85%超の柱。
-    B型(その他): 3連複600+3連単300=900円。負け最小・当たればプラス。"""
+def hybrid_lines(ranked, a, b, c, x, kind=None, surface=None):
+    """2層制 + 最強版自動修正（2026-12-27 オーナー指示で本番組み込み）。
+    A型(モデル1位=1人気&単勝1.8倍以下): 総額1200円。B型: 総額900円。
+    組み合わせの素材は従来どおり 3連複2点+3連単2点で、順位・軸は不変。
+    配分・点数は trigami_guard（フロア傾斜+ALLOC_D傾斜の本番版）が
+    「当たれば最低払戻が総額を超える」よう自動修正する。"""
     axis = ranked[0] if ranked else {}
     if axis.get("popularity") == 1 and (axis.get("odds") or 99) <= 1.8:
-        # 2026-12-22 オーナー指示: A型から複勝を外す(当たっても±0/外れ-700)
         base = [("trio", sorted([a, b, c]), 400),
                 ("trio", sorted([a, b, x]), 300),
                 ("trifecta", [a, b, c], 300),
@@ -3352,61 +3353,235 @@ def hybrid_lines(ranked, a, b, c, x):
                 ("trio", sorted([a, b, x]), 200),
                 ("trifecta", [a, b, c], 200),
                 ("trifecta", [a, x, b], 100)]
-    return trigami_guard(ranked, base)
+    return trigami_guard(ranked, base, kind=kind, surface=surface)
 
 
-def trigami_guard(ranked, lines):
-    """2026-12-17 Gemini協議・オーナー指示で本番実装。トリガミ対策レイヤー。
-    単勝オッズからHarville近似で各買い目の推定オッズを出し、
-    合成オッズ1.25未満の安い目を削り、100円単位ミニマックス・ダッチングで
-    最低払戻を最大化する。総額は不変。3連複・3連単は各1点以上残す。
-    オッズ不明時は現行配分のまま。"""
+# --- 最強版トリガミ自動修正（2026-12-27 本番組み込み） ---
+# 旧 trigami_guard の欠陥: 推定オッズに控除率（払戻係数）が無く払戻を
+# 約25%過大評価し、合成オッズ1.25ゲートでは最低払戻>総額を保証しなかった。
+# 中央は JRAオッズ格納前に買い目生成していたためガード自体が無効だった。
+# 本版はフロア傾斜shadow（状態ベースEV・最低利益・トリガミ確率）と
+# ALLOC_D の傾斜配分の教訓を本番化したもの:
+#   * 推定払戻 = Harville × 払戻係数(trio0.75/trifecta0.725) × 安全係数0.80
+#   * 全部分集合（3連複・3連単各1点以上）× 100円単位配分を全探索し、
+#     的中する全状態で 推定払戻 >= 総額×1.15（中央芝は×1.30）を満たす
+#     配分だけを「買える」とする。満たす配分が無ければ見送りフラグ。
+#   * オッズ未取得で検証できないレースも見送りフラグ（推測で買わない）。
+#   * 実際オッズは発走まで動くため、現実のトリガミ100%回避は原理的に
+#     保証できない。安全係数+フロアで推定誤差を吸収し、保証は推定値に
+#     対してのみ成立することを ticket の guard_note に明記する。
+STRONGEST_GUARD_VERSION = "STRONGEST_FLOOR_V1_20261227"
+_GUARD_HAIRCUT = 0.80
+_GUARD_FLOOR = 1.15
+_GUARD_FLOOR_CENTRAL_TURF = 1.30
+
+
+def _guard_market_probs(ranked):
     odds = {h.get("horse_no"): h.get("odds") for h in ranked if h.get("odds")}
-    if len(odds) < 3:
-        return lines
-    prob = {n: 1.0 / o for n, o in odds.items() if o and o > 1}
-    tot = sum(prob.values())
-    if tot <= 0:
-        return lines
-    prob = {n: v / tot for n, v in prob.items()}
-    def est(typ, hs):
-        ps = [prob.get(n, 0.01) for n in hs]
-        if typ == "place":
-            return max(1.0, 1.0 / max(0.05, min(0.95, ps[0] * 2.2)))
-        if typ == "trio":
-            import itertools
-            pr = 0.0
-            for perm in itertools.permutations(ps):
-                pr += perm[0] * perm[1] / max(1e-9, 1 - perm[0]) * perm[2] / max(1e-9, 1 - perm[0] - perm[1])
-            return 1.0 / pr if pr > 0 else 999.0
-        if typ == "trifecta":
-            pr = ps[0] * ps[1] / max(1e-9, 1 - ps[0]) * ps[2] / max(1e-9, 1 - ps[0] - ps[1])
-            return 1.0 / pr if pr > 0 else 999.0
-        return 999.0
+    raw = {n: 1.0 / o for n, o in odds.items() if o and o > 1}
+    tot = sum(raw.values())
+    return {n: v / tot for n, v in raw.items()} if tot > 0 else {}
+
+
+def _guard_model_probs(ranked):
+    import math as _math
+    vals = [(h.get("horse_no"), float(h.get("score") or 0.0)) for h in ranked]
+    if not vals or all(v == 0.0 for _, v in vals):
+        return {}
+    mx = max(v for _, v in vals)
+    ex = {n: _math.exp((v - mx) / 6.51) for n, v in vals}
+    tot = sum(ex.values())
+    return {n: v / tot for n, v in ex.items()} if tot > 0 else {}
+
+
+def _guard_harville(prob, order):
+    a, b, c = (prob.get(n, 0.0) for n in order)
+    if a <= 0 or b <= 0 or c <= 0:
+        return 0.0
+    return a * b / max(1e-9, 1 - a) * c / max(1e-9, 1 - a - b)
+
+
+def _guard_est_odds(mkt, typ, hs):
+    """保守的推定払戻倍率。市場確率が無い馬を含む目では None。"""
+    import itertools as _it
+    if any(n not in mkt for n in hs):
+        return None
+    if typ == "trio":
+        pr = sum(_guard_harville(mkt, p) for p in _it.permutations(hs))
+        factor = 0.75
+    elif typ == "trifecta":
+        pr = _guard_harville(mkt, tuple(hs))
+        factor = 0.725
+    else:
+        return None
+    if pr <= 0:
+        return None
+    return factor / pr * _GUARD_HAIRCUT
+
+
+def _guard_hit_states(cand):
+    """cand=[(typ,hs,est_odds)]。的中状態ごとの支払いラインindex集合。"""
+    import itertools as _it
+    horses = sorted({n for _, hs, _ in cand for n in hs})
+    states = []
+    seen = set()
+    for order in _it.permutations(horses, 3):
+        paying = tuple(i for i, (t, hs, _) in enumerate(cand)
+                       if (t == "trio" and set(hs) == set(order))
+                       or (t == "trifecta" and tuple(hs) == order))
+        if paying and paying not in seen:
+            seen.add(paying)
+            states.append(paying)
+    return states
+
+
+def trigami_guard(ranked, lines, kind=None, surface=None):
+    """最強版自動修正。総額不変・100円単位・各券種1点以上を維持し、
+    安い目の削除と傾斜配分で最低推定払戻フロアを確保する。
+    フロアを満たす配分が無い/オッズ検証不可の場合は最良配分を返し、
+    build_tickets 側の metrics が skip_flag を立てる（見送り）。"""
+    import itertools as _it
     budget = sum(st for _, _, st in lines)
-    cand = [(typ, hs, est(typ, hs)) for typ, hs, _ in lines]
-    # 合成オッズゲート: 安い目から削る（各券種1点は残す）
-    while len(cand) > 2:
-        syn = 1.0 / sum(1.0 / o for _, _, o in cand)
-        if syn >= 1.25:
-            break
-        cand_sorted = sorted(cand, key=lambda z: z[2])
-        removed = False
-        for item in cand_sorted:
-            if sum(1 for z in cand if z[0] == item[0]) > 1:
-                cand.remove(item); removed = True; break
-        if not removed:
-            break
-    # 100円単位ミニマックス・ダッチング
-    stakes = [100] * len(cand)
-    remain = budget - sum(stakes)
-    while remain >= 100:
-        i = min(range(len(cand)), key=lambda i: stakes[i] * cand[i][2])
-        stakes[i] += 100; remain -= 100
-    return [(cand[i][0], cand[i][1], stakes[i]) for i in range(len(cand))]
+    mkt = _guard_market_probs(ranked)
+    cand_all = []
+    for typ, hs, _ in lines:
+        est = _guard_est_odds(mkt, typ, hs)
+        if est is None:
+            return lines  # 検証不可。metrics 側で見送りフラグ
+        cand_all.append((typ, list(hs), est))
+    mdl = _guard_model_probs(ranked) or mkt
+    floor = (_GUARD_FLOOR_CENTRAL_TURF
+             if kind == "中央" and surface == "芝" else _GUARD_FLOOR)
+    units = budget // 100
+    n = len(cand_all)
+    base_stakes = [st for _, _, st in lines]
+    # 本線（最初の3連複・最初の3連単）は必須。安い目削除は任意ライン
+    # （穴絡み）だけに限定し、的中率を落としてフロアだけ稼ぐ配分を防ぐ。
+    main_idx = []
+    for typ in ("trio", "trifecta"):
+        for i, (t, _, _) in enumerate(cand_all):
+            if t == typ:
+                main_idx.append(i)
+                break
+    optional = [i for i in range(n) if i not in main_idx]
+    subsets = []
+    for drop in range(len(optional) + 1):
+        for keep_opt in _it.combinations(optional, len(optional) - drop):
+            subsets.append(tuple(sorted(main_idx + list(keep_opt))))
+    best_overall = None
+    for subset in subsets:
+        cand = [cand_all[i] for i in subset]
+        r = len(cand)
+        states = _guard_hit_states(cand)
+        if not states:
+            continue
+        ev_coef = []
+        for typ, hs, est in cand:
+            if typ == "trio":
+                pr = sum(_guard_harville(mdl, p)
+                         for p in _it.permutations(hs))
+            else:
+                pr = _guard_harville(mdl, tuple(hs))
+            ev_coef.append(pr * est)
+        caps_u = []
+        for j, i in enumerate(subset):
+            if i in main_idx:
+                caps_u.append(max(1, int(units * 0.6)))
+            else:
+                caps_u.append(max(2, int(base_stakes[i] * 1.5) // 100))
+        best = None
+        for alloc in _it.combinations(range(1, units), r - 1) if r > 1 else [()]:
+            bounds = (0,) + alloc + (units,)
+            stakes_u = [bounds[i + 1] - bounds[i] for i in range(r)]
+            if any(stakes_u[i] > caps_u[i] for i in range(r)):
+                continue
+            stakes = [u * 100 for u in stakes_u]
+            min_pay = min(sum(stakes[i] * cand[i][2] for i in s)
+                          for s in states)
+            ratio = min_pay / budget if budget else 0.0
+            ev = sum(stakes[i] * ev_coef[i] for i in range(r)) - budget
+            # フロア傾斜の本質は最低払戻の最大化。比1.8で頭打ちし、
+            # 次点でモデルEV（傾斜先）を見る。
+            key = (round(min(ratio, 1.8), 4), round(ev))
+            entry = (ratio, key,
+                     [(cand[i][0], cand[i][1], stakes[i]) for i in range(r)])
+            if ratio >= floor and (best is None or key > best[1]):
+                best = entry
+            if best_overall is None or ratio > best_overall[0]:
+                best_overall = entry
+        if best is not None:
+            return best[2]
+    # どの部分集合でもフロア未達: 最低払戻比最大の配分を返し、
+    # metrics 側で floor_unmet_skip（見送り）にする。
+    return best_overall[2] if best_overall else lines
 
 
-def build_tickets(ranked, outsiders, verified):
+def ticket_floor_metrics(ranked, items, kind=None, surface=None):
+    """本番買い目のフロア検証記録（data.json に残す実記録）。
+    推定払戻ベースの最低利益・トリガミ確率・EV・見送りフラグを返す。"""
+    import itertools as _it
+    total = sum(x["stake_yen"] for x in items)
+    floor = (_GUARD_FLOOR_CENTRAL_TURF
+             if kind == "中央" and surface == "芝" else _GUARD_FLOOR)
+    base = {
+        "guard_version": STRONGEST_GUARD_VERSION,
+        "floor_ratio_required": floor,
+        "guard_note": ("推定払戻(Harville×払戻係数×安全係数0.80)に対する"
+                       "フロア保証。実オッズ変動でトリガミが原理的に"
+                       "ゼロにはならないため安全係数で吸収する。"),
+    }
+    mkt = _guard_market_probs(ranked)
+    cand = []
+    for x in items:
+        est = _guard_est_odds(mkt, x["type"], x["horses"])
+        if est is None:
+            base.update({"floor_met": False,
+                         "skip_flag": "odds_missing_floor_unverified",
+                         "min_profit_est_yen": None,
+                         "min_payout_ratio_est": None,
+                         "trigami_prob_pct_est": None,
+                         "ev_yen_est": None})
+            return base
+        cand.append((x["type"], list(x["horses"]), est))
+    mdl = _guard_model_probs(ranked) or mkt
+    stakes = [x["stake_yen"] for x in items]
+    payouts = [stakes[i] * cand[i][2] for i in range(len(cand))]
+    horses = [h["horse_no"] for h in ranked]
+    ev = -float(total)
+    hit_p = trig_p = 0.0
+    min_profit = None
+    for order in _it.permutations(horses, 3):
+        p = _guard_harville(mdl, order)
+        if p <= 0:
+            continue
+        w = sum(payouts[i] for i, (t, hs, _) in enumerate(cand)
+                if (t == "trio" and set(hs) == set(order))
+                or (t == "trifecta" and tuple(hs) == order))
+        ev += p * w
+        if w > 0:
+            hit_p += p
+            if w < total:
+                trig_p += p
+            min_profit = (w - total if min_profit is None
+                          else min(min_profit, w - total))
+    min_ratio = ((min_profit + total) / total
+                 if min_profit is not None and total else None)
+    floor_met = bool(min_ratio is not None and min_ratio >= floor)
+    base.update({
+        "floor_met": floor_met,
+        "skip_flag": None if floor_met else "floor_unmet_skip",
+        "min_profit_est_yen": (round(min_profit)
+                               if min_profit is not None else None),
+        "min_payout_ratio_est": (round(min_ratio, 3)
+                                 if min_ratio is not None else None),
+        "trigami_prob_pct_est": (round(trig_p / hit_p * 100, 2)
+                                 if hit_p else 0.0),
+        "ev_yen_est": round(ev),
+    })
+    return base
+
+
+def build_tickets(ranked, outsiders, verified, kind=None, surface=None):
     if not verified or len(ranked) < 3:
         return []
     top = ranked[:5]
@@ -3414,18 +3589,14 @@ def build_tickets(ranked, outsiders, verified):
     d = top[3]["horse_no"] if len(top) >= 4 else c
     outsider = next((h["horse_no"] for h in outsiders if h["horse_no"] not in (a, b, c)), None)
     if outsider is not None:
-        # v34.5: 配分を S3a（実績ROIシフト）へ。単勝400→200、馬連[本命-対抗]300→200、
-        # 馬連[本命-3番手]200→300、3連複[本命軸]300→400、3連複[穴絡み]100→200。
-        # ワイド・夢枠（3連単）は据え置き。合計 ¥1,500 は不変。
-        # 2026-12-15 オーナー承認で凍結前倒し解除（買い目配分のみ）。
-        # Gemini協議＋2425Rシミュレーション: 3連複2:3連単1集中で
-        # ROI72.6%・的中時マイナス9.8%（現行71.0%/60.7%）。
-        lines = hybrid_lines(ranked, a, b, c, outsider)
+        lines = hybrid_lines(ranked, a, b, c, outsider,
+                             kind=kind, surface=surface)
         pattern = "B"
         label = "パターンB（参考穴候補を含む紙上買い目）"
         note = "オッズ未取得時は配当妙味を評価していない。実購入禁止・利益保証なし。"
     else:
-        lines = hybrid_lines(ranked, a, b, c, d)
+        lines = hybrid_lines(ranked, a, b, c, d,
+                             kind=kind, surface=surface)
         pattern = "A"
         label = "パターンA（上位評価中心）"
         note = "取得情報に基づく紙上シミュレーション。実購入は行わない。"
@@ -3444,10 +3615,17 @@ def build_tickets(ranked, outsiders, verified):
     while sum(x["stake_yen"] for x in items) > PAPER_BUDGET_YEN:
         items.pop()
     cost = sum(x["stake_yen"] for x in items)
-    return [{
+    metrics = ticket_floor_metrics(ranked, items, kind=kind, surface=surface)
+    if metrics.get("skip_flag"):
+        note += (f" 最強版ガード見送り({metrics['skip_flag']}): "
+                 "最低払戻フロアを推定で保証できないため買わない。")
+    ticket = {
         "pattern_type": pattern, "pattern": label, "cost_yen": cost,
-        "lines": [x["label"] for x in items], "line_items": items, "note": note,
-    }]
+        "lines": [x["label"] for x in items], "line_items": items,
+        "note": note,
+    }
+    ticket.update(metrics)
+    return [ticket]
 
 
 
@@ -4285,7 +4463,8 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     )
     if not verified:
         warn(f"{rid}: 出走頭数検証未通過 ({count}頭)")
-    tickets = build_tickets(ranked, outsiders, verified)
+    tickets = build_tickets(ranked, outsiders, verified,
+                            kind=kind, surface=surface)
     # v34.6: 中央は選定（スコア・穴・買い目）が全て完了した後に JRA公式
     # オッズを格納する。選定ロジックへは一切渡らない（ユーザーの二本立て
     # 方針）。格納後に odds_count 等を再計算し、odds_coverage / 信頼度 /
@@ -4305,6 +4484,11 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
             else ("一部取得" if odds_count else "未取得"))
         diag["popularity_count"] = sum(
             1 for h in runners if h.get("popularity") is not None)
+        # 2026-12-27 最強版ガード配線: 中央はオッズ格納前生成のため
+        # 従来トリガミガードが無効だった。順位・軸・相手選定は変えず、
+        # オッズ格納後に買い目配分だけを再生成してフロア検証を通す。
+        tickets = build_tickets(ranked, outsiders, verified,
+                                kind=kind, surface=surface)
     finished = False
     if post and not is_tomorrow:
         try:
@@ -4374,6 +4558,12 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     # 頭数/confidence）で判定する。表示・買い目生成には影響しない。
     bet_eligible, gate_reasons = evaluate_bet_gate(
         race_grade, odds_coverage, count, race_confidence)
+    # 2026-12-27 最強版ガード: 最低払戻フロアを推定で保証できない
+    # レースは見送り（本精算対象外）。表示買い目は記録として残す。
+    _guard_skip = tickets[0].get("skip_flag") if tickets else None
+    if _guard_skip:
+        bet_eligible = False
+        gate_reasons = list(gate_reasons) + [f"最強版ガード見送り:{_guard_skip}"]
     # v34.7: 「超おすすめ」は追加条件（ゲート通過・信頼度90台・9〜12頭）を
     # 全て満たす場合に限る。満たさなければ「注目レース」に落とす。
     # ゲートは「データ不足・様子見」判定でのみ grade を見るため、この降格で
