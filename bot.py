@@ -687,6 +687,12 @@ HYBRID_SHADOW_TARGET_SAMPLES = 200      # 判定に必要な比較可能標本�
 # P1 持ちタイム一致度 (T0/T1/T2)・P2 選定分解 (A/B/C/D) の前方計測は
 # この日付のレースから開始し、それ以前は遡及 (retro) として分離する。
 PHASE1_START_DATE = "2026-11-22"  # 前方計測の開始日（第1次検証から）
+# SHD_P2A_TRIO_CONC_V1（2026-12-28 閣下指示・シャドウ記録のみ）:
+# P2 A厳選サブ条件（スコア差>=1 かつ 軸単勝>=1.8倍）で、同総額を
+# 既存3連複ラインへ比例集中する。3連単ゼロは本番ルールに反するため
+# 本番買い目には入れない。前方開始2026-12-29、seedと合算しない。
+# 300R暫定判定: ROI>100% かつ 上位3件除外>=85% かつ 地方単独>=90%。
+SHD_P2A_TRIO_CONC_START_DATE = "2026-12-29"
 # P4 血統再検証: 遡及データの3分位で得た上位バンド境界 (sire_score
 # 3.87) を固定値として前方再現性を見るための閾値。再計算で動かさない。
 PHASE1_SIRE_FORWARD_MIN = 3.87
@@ -3739,6 +3745,70 @@ def build_floor_tilt_shadow(ranked, tickets, kind):
     except Exception:
         return []
 
+def build_p2a_trio_conc_shadow(ranked, tickets, bet_eligible, race_date):
+    """SHD_P2A_TRIO_CONC_V1: 3連複集中シャドウ（記録のみ・本番不使用）。
+
+    条件（定義凍結）: レース日>=2026-12-29、bet_eligible かつ
+    本番見送りなし、スコア差（1位-2位）>=1、軸単勝オッズ>=1.8。
+    オッズ欠測は除外（推測で埋めない）。買い目は本番と同総額を
+    既存3連複ラインへ比例配分（100円単位・端数は剰余順）。
+    モデル係数・順位・軸・本番買い目には一切使わない。失敗時 []。
+    """
+    try:
+        if str(race_date or "") < SHD_P2A_TRIO_CONC_START_DATE:
+            return []
+        if not bet_eligible or not tickets or not ranked or len(ranked) < 2:
+            return []
+        tk = tickets[0] or {}
+        if tk.get("skip_flag"):
+            return []
+        axis, second = ranked[0], ranked[1]
+        if axis.get("score") is None or second.get("score") is None:
+            return []
+        gap = float(axis["score"]) - float(second["score"])
+        odds = axis.get("odds")
+        if gap < 1 or odds is None or float(odds) < 1.8:
+            return []
+        trio = [x for x in (tk.get("line_items") or []) if x.get("type") == "trio"]
+        total = int(tk.get("cost_yen") or 0)
+        trio_stake = sum(int(x.get("stake_yen") or 0) for x in trio)
+        if not trio or total <= 0 or trio_stake <= 0:
+            return []
+        raw = [total * int(x["stake_yen"]) / trio_stake for x in trio]
+        stakes = [max(100, int(v // 100) * 100) for v in raw]
+        # 100円単位で総額に一致させる（剰余の大きい順に加算/小さい順に減算）
+        order = sorted(range(len(trio)), key=lambda i: raw[i] - stakes[i], reverse=True)
+        i = 0
+        while sum(stakes) < total:
+            stakes[order[i % len(order)]] += 100; i += 1
+        i = 0
+        while sum(stakes) > total:
+            j = order[-(i % len(order)) - 1]
+            if stakes[j] > 100:
+                stakes[j] -= 100
+            i += 1
+            if i > 1000:
+                return []
+        items = [{"type": "trio", "horses": list(x["horses"]),
+                  "stake_yen": stakes[k],
+                  "label": f"3連複 {'-'.join(map(str, x['horses']))} ({stakes[k]}円)"}
+                 for k, x in enumerate(trio)]
+        return [{
+            "experiment_id": "SHD_P2A_TRIO_CONC_V1",
+            "pattern_type": tk.get("pattern_type"),
+            "pattern": "P2A 3連複集中shadow（差>=1・軸>=1.8倍）",
+            "cost_yen": sum(stakes),
+            "lines": [x["label"] for x in items],
+            "line_items": items,
+            "note": ("2026-12-29前方開始・記録のみ。3連単ゼロは本番に入れない。"
+                     "300R暫定判定 ROI>100%・上位3件除外>=85%・地方単独>=90%。"),
+            "score_gap": round(gap, 4), "axis_odds": float(odds),
+            "axis_horse_no": axis.get("horse_no"),
+        }]
+    except Exception:
+        return []
+
+
 def build_kind_pattern_shadow(ranked, outsiders, verified, kind, runner_count):
     """v34.17: 種別専用買い方の shadow 買い目（計測専用・本番不使用）。
     現行パターンA/Bと同じ馬の組み合わせ・同じ総額のまま、配分だけを
@@ -4367,6 +4437,10 @@ def fetch_and_settle_result(race, source):
             if race.get("floor_tilt_shadow"):
                 race["floor_tilt_settlement"] = settle_tickets(
                     race.get("floor_tilt_shadow") or [], finishes, payouts)
+            # SHD_P2A_TRIO_CONC_V1: 3連複集中shadowも同一精算経路
+            if race.get("p2a_trio_conc_shadow"):
+                race["p2a_trio_conc_settlement"] = settle_tickets(
+                    race.get("p2a_trio_conc_shadow") or [], finishes, payouts)
             # v34.20: 金額の強弱 shadow も本体と同じ精算経路
             # （settle_tickets）で精算し、現行（一律額）と並走比較
             # できるようにする。買い目が無いレースでは None のまま。
@@ -4592,6 +4666,9 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     # 現行パターンA/Bと同一）。本番の買い目・配分には一切使わない。
     alloc_d = build_alloc_d_tickets(ranked, outsiders, verified)
     floor_tilt_shadow = build_floor_tilt_shadow(ranked, tickets, kind)
+    # SHD_P2A_TRIO_CONC_V1: 3連複集中shadow（記録のみ・2026-12-29前方開始）
+    p2a_trio_conc_shadow = build_p2a_trio_conc_shadow(
+        ranked, tickets, bet_eligible, date_iso)
     # v34.20: 金額の強弱 shadow（総額の段階化。配分比率・買い目の
     # 組み合わせは現行パターンA/Bと同一で、段階は最終グレードと
     # 種別で決める）。本番の買い目・配分には一切使わない。
@@ -4673,6 +4750,8 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
         "alloc_d_settlement": None,
         "floor_tilt_shadow": floor_tilt_shadow,
         "floor_tilt_settlement": None,
+        "p2a_trio_conc_shadow": p2a_trio_conc_shadow,
+        "p2a_trio_conc_settlement": None,
         # v34.20: 金額の強弱 shadow（買い目と精算結果。計測専用）
         "stake_shadow": stake_shadow,
         "stake_shadow_settlement": None,
@@ -5416,6 +5495,8 @@ def update_snapshot(snapshots, race):
         "alloc_d_settlement": race.get("alloc_d_settlement") or old.get("alloc_d_settlement"),
         "floor_tilt_shadow": race.get("floor_tilt_shadow") or old.get("floor_tilt_shadow") or [],
         "floor_tilt_settlement": race.get("floor_tilt_settlement") or old.get("floor_tilt_settlement"),
+        "p2a_trio_conc_shadow": race.get("p2a_trio_conc_shadow") or old.get("p2a_trio_conc_shadow") or [],
+        "p2a_trio_conc_settlement": race.get("p2a_trio_conc_settlement") or old.get("p2a_trio_conc_settlement"),
         # v34.20: 金額の強弱 shadow（買い目と精算結果を保存。計測専用）
         "stake_shadow": race.get("stake_shadow") or old.get("stake_shadow") or [],
         "stake_shadow_settlement": race.get("stake_shadow_settlement") or old.get("stake_shadow_settlement"),
@@ -6303,6 +6384,48 @@ def calculate_stats(snapshots):
         "A': 馬連900円・3連複300円）。本番配分・選定には使用していない。"
         "対象は " + ALLOC_D_START_DATE + " 以降の生成分のみ。")
 
+    # SHD_P2A_TRIO_CONC_V1 集計（前方2026-12-29以降・精算完了分のみ）。
+    # 投資は買い目cost_yen、払戻は精算all_bet_return。除外率は
+    # 同期間のbet_eligible精算レースを分母に併記する。
+    def _p2a_conc_agg(rows):
+        stake = sum(safe_int(((x.get("p2a_trio_conc_shadow") or [{}])[0]).get("cost_yen"), 0) for x in rows)
+        ret = sum(safe_int((x.get("p2a_trio_conc_settlement") or {}).get("all_bet_return"), 0) for x in rows)
+        hits = sum(1 for x in rows if safe_int((x.get("p2a_trio_conc_settlement") or {}).get("all_bet_return"), 0) > 0)
+        trig = sum(1 for x in rows
+                   if 0 < safe_int((x.get("p2a_trio_conc_settlement") or {}).get("all_bet_return"), 0)
+                   < safe_int(((x.get("p2a_trio_conc_shadow") or [{}])[0]).get("cost_yen"), 0))
+        return {"races": len(rows), "stake_yen": stake, "return_yen": ret,
+                "roi_pct": round(ret / stake * 100, 1) if stake else None,
+                "profit_yen": ret - stake, "hits": hits,
+                "hit_rate_pct": round(hits / len(rows) * 100, 1) if rows else None,
+                "trigami_hits": trig}
+    _p2a_rows = [x for x in items
+                 if str(x.get("date") or "") >= SHD_P2A_TRIO_CONC_START_DATE
+                 and (x.get("p2a_trio_conc_shadow") or [])
+                 and (x.get("p2a_trio_conc_settlement") or {}).get("settlement_complete")
+                 and (x.get("p2a_trio_conc_settlement") or {}).get("all_bet_return") is not None]
+    _p2a_denom = [x for x in items
+                  if str(x.get("date") or "") >= SHD_P2A_TRIO_CONC_START_DATE
+                  and x.get("bet_eligible") and x.get("settlement_complete")]
+    _p2a_sorted = sorted(_p2a_rows, key=lambda x: -safe_int((x.get("p2a_trio_conc_settlement") or {}).get("all_bet_return"), 0))
+    p2a_trio_conc_stats = _p2a_conc_agg(_p2a_rows)
+    p2a_trio_conc_stats.update({
+        "experiment_id": "SHD_P2A_TRIO_CONC_V1",
+        "start_date": SHD_P2A_TRIO_CONC_START_DATE,
+        "denominator_bet_eligible_settled": len(_p2a_denom),
+        "exclusion_rate_pct": (round((1 - len(_p2a_rows) / len(_p2a_denom)) * 100, 1)
+                               if _p2a_denom else None),
+        "excl_top1": _p2a_conc_agg(_p2a_sorted[1:]),
+        "excl_top3": _p2a_conc_agg(_p2a_sorted[3:]),
+        "local": _p2a_conc_agg([x for x in _p2a_rows if x.get("kind") == "地方"]),
+        "central": _p2a_conc_agg([x for x in _p2a_rows if x.get("kind") == "中央"]),
+        "generated_races": sum(1 for x in items
+                               if str(x.get("date") or "") >= SHD_P2A_TRIO_CONC_START_DATE
+                               and (x.get("p2a_trio_conc_shadow") or [])),
+        "note": ("差>=1・軸>=1.8倍・同総額3連複比例集中。記録のみで本番不使用。"
+                 "300R暫定判定 ROI>100%・上位3件除外>=85%・地方単独>=90%。"
+                 "seed（〜2026-12-28）と合算しない。"),
+    })
     # v34.20: 金額の強弱 shadow の集計。対象は STAKE_SHADOW_START_DATE
     # 以降に stake_shadow が保存され精算完了した本精算レースのみ
     # （settled = bet_eligible が False でないもの。設計どおり対象は
@@ -9267,6 +9390,7 @@ def calculate_stats(snapshots):
         "alloc_c": alloc_c_stats,
         # v34.19: 配分D（馬連寄せ配分・shadow並走計測）
         "alloc_d": alloc_d_stats,
+        "p2a_trio_conc": p2a_trio_conc_stats,
         # v34.20: 金額の強弱（総額の段階化・shadow並走計測）
         "stake_shadow": stake_shadow_stats,
         # v34.13: 3連複トリム計測（中央×13頭以上・shadow並走計測）
