@@ -3809,6 +3809,136 @@ def build_p2a_trio_conc_shadow(ranked, tickets, bet_eligible, race_date):
         return []
 
 
+
+# ---------------------------------------------------------------- 厳選朝固定
+# 2026-12-29 閣下指示「別改修もしろ」: 朝の厳選を1日固定する。
+# 問題: 厳選（P2 A差>=1・買うレース・最大6・スコア差順）は表示側が
+# 約30分ごとのdata.json更新のたびに現在のオッズ/スコアで再選別しており、
+# 日中に厳選が総入れ替えになっていた（12/29朝と昼で共通0R）。
+# 対策: その日最初に生成できた時点で厳選IDを刻み、history.json の
+# strict_fixed[日付] に保持。以後の再生成では絶対に上書きしない。
+# data.json には strict_fixed（当日分）と各レースの strict_fixed フラグを
+# 載せ、本番・NEO・新聞は同じ固定IDを表示する。
+# 表示・選別のみ。モデル係数・順位・軸・本番買い目には一切使わない。
+STRICT_FIXED_MAX = 6
+STRICT_FIXED_KEEP_DAYS = 90
+
+def _strict_gap_axis(race):
+    hs = [h for h in (race.get("horses") or []) if isinstance(h, dict)
+          and h.get("score") is not None]
+    hs.sort(key=lambda h: ((h.get("rank") or 99), -(h.get("score") or 0)))
+    if len(hs) < 2:
+        # horses が無い保存形式では top5 で代替
+        hs = [h for h in (race.get("top5") or []) if isinstance(h, dict)
+              and h.get("score") is not None]
+        if len(hs) < 2:
+            return None, None
+    return float(hs[0]["score"]) - float(hs[1]["score"]), hs[0]
+
+def _strict_eligible(race):
+    gap, axis = _strict_gap_axis(race)
+    if gap is None or gap < 1:
+        return False, gap, axis
+    if race.get("bet_eligible") is False:
+        return False, gap, axis
+    tk = ((race.get("tickets") or [{}])[0] or {}) if race.get("tickets") else {}
+    if tk.get("skip_flag") or tk.get("floor_met") is False:
+        return False, gap, axis
+    return True, gap, axis
+
+def _select_strict_entries(races):
+    cand = []
+    for r in races or []:
+        ok, gap, axis = _strict_eligible(r)
+        if ok:
+            cand.append((gap, r, axis))
+    # スコア差順。同点は発走時刻・場・レース番号・IDで決定的に並べる
+    cand.sort(key=lambda x: (-x[0], str(x[1].get("post_time") or ""),
+                             str(x[1].get("course") or ""),
+                             x[1].get("race_no") or 0, str(x[1].get("id") or "")))
+    out = []
+    for gap, r, axis in cand[:STRICT_FIXED_MAX]:
+        out.append({
+            "race_id": str(r.get("id")),
+            "course": r.get("course"), "race_no": r.get("race_no"),
+            "name": r.get("name"), "post_time": r.get("post_time"),
+            "gap_at_fix": round(gap, 4),
+            "axis_horse_no": (axis or {}).get("horse_no"),
+            "axis_name": (axis or {}).get("name") or (axis or {}).get("horse"),
+            "axis_odds_at_fix": (axis or {}).get("odds"),
+        })
+    return out
+
+def apply_strict_fixed(history, today_races, tomorrow_races=None):
+    """当日の厳選を初回生成時点で固定し、各レースへフラグを刻む。
+
+    - 既に固定済みの日は絶対に上書きしない（オッズ変動で入れ替えない）。
+    - 翌日分は前夜に固定しない（朝になってから固定する）。翌日レースの
+      フラグは None（未固定）で、表示側は参考表示に留める。
+    - 取得が明らかに欠けた朝（12R未満）や、オッズ欠測で厳選0Rの朝は
+      昼まで固定を保留する（欠けたデータで1日を縛らない）。
+    戻り値: data.json に載せる {"today": entry|None, "tomorrow": None}
+    """
+    try:
+        store = history.get("strict_fixed")
+        if not isinstance(store, dict):
+            store = {}
+        today_iso = NOW.strftime("%Y-%m-%d")
+        entry = store.get(today_iso)
+        if not (isinstance(entry, dict) and entry.get("date") == today_iso
+                and isinstance(entry.get("race_ids"), list)):
+            entry = None
+            races = today_races or []
+            # 当日分でないレースが混ざる場合は固定しない
+            races_today = [r for r in races
+                           if str(r.get("date") or today_iso) == today_iso]
+            defer = False
+            if races_today and len(races_today) < 12 and NOW.hour < 12:
+                defer = True
+            entries = _select_strict_entries(races_today) if races_today else []
+            if races_today and not entries and NOW.hour < 12:
+                # オッズ欠測見送りが原因で0Rなら、オッズが揃うまで保留
+                if any((((r.get("tickets") or [{}])[0] or {}).get("skip_flag")
+                        == "odds_missing_floor_unverified")
+                       for r in races_today if r.get("tickets")):
+                    defer = True
+            if races_today and not defer:
+                entry = {
+                    "date": today_iso,
+                    "fixed_at": NOW.isoformat(),
+                    "rule": "P2 A スコア差>=1・買うレース（ゲート内・見送りなし）・スコア差順・最大6",
+                    "race_ids": [e["race_id"] for e in entries],
+                    "races": entries,
+                    "pool_races": len(races_today),
+                    "note": "朝固定・日中は再選別しない。表示・選別のみでモデル・軸・本番買い目は不変。",
+                }
+                store[today_iso] = entry
+        # 古い固定記録は90日分だけ保持
+        if len(store) > STRICT_FIXED_KEEP_DAYS:
+            for k in sorted(store.keys())[:-STRICT_FIXED_KEEP_DAYS]:
+                del store[k]
+        history["strict_fixed"] = store
+        ids = list(entry.get("race_ids") or []) if entry else []
+        rank = {rid: i + 1 for i, rid in enumerate(ids)}
+        for r in today_races or []:
+            if entry:
+                r["strict_fixed"] = str(r.get("id")) in rank
+                r["strict_fixed_rank"] = rank.get(str(r.get("id")))
+                r["strict_fixed_at"] = entry.get("fixed_at")
+            else:
+                r["strict_fixed"] = None
+                r["strict_fixed_rank"] = None
+                r["strict_fixed_at"] = None
+        for r in tomorrow_races or []:
+            r["strict_fixed"] = None
+            r["strict_fixed_rank"] = None
+            r["strict_fixed_at"] = None
+        return {"today": entry, "tomorrow": None}
+    except Exception as e:
+        warn("厳選朝固定に失敗（表示のみ・本番継続）: " + type(e).__name__)
+        return {"today": None, "tomorrow": None}
+
+
 def build_kind_pattern_shadow(ranked, outsiders, verified, kind, runner_count):
     """v34.17: 種別専用買い方の shadow 買い目（計測専用・本番不使用）。
     現行パターンA/Bと同じ馬の組み合わせ・同じ総額のまま、配分だけを
@@ -5497,6 +5627,14 @@ def update_snapshot(snapshots, race):
         "floor_tilt_settlement": race.get("floor_tilt_settlement") or old.get("floor_tilt_settlement"),
         "p2a_trio_conc_shadow": race.get("p2a_trio_conc_shadow") or old.get("p2a_trio_conc_shadow") or [],
         "p2a_trio_conc_settlement": race.get("p2a_trio_conc_settlement") or old.get("p2a_trio_conc_settlement"),
+        # 厳選朝固定（2026-12-29）: 朝に刻んだ厳選フラグを履歴にも保持し、
+        # 日中の再生成・精算で上書きしない（固定済みTrueは旧値を優先）
+        "strict_fixed": (True if old.get("strict_fixed") is True
+                         else race.get("strict_fixed")),
+        "strict_fixed_rank": (old.get("strict_fixed_rank")
+                              if old.get("strict_fixed") is True
+                              else race.get("strict_fixed_rank")),
+        "strict_fixed_at": old.get("strict_fixed_at") or race.get("strict_fixed_at"),
         # v34.20: 金額の強弱 shadow（買い目と精算結果を保存。計測専用）
         "stake_shadow": race.get("stake_shadow") or old.get("stake_shadow") or [],
         "stake_shadow_settlement": race.get("stake_shadow_settlement") or old.get("stake_shadow_settlement"),
@@ -9667,6 +9805,9 @@ def main():
     # 今日の未生成レース→明日の出走馬→今日の生成済みレースの順で
     # キャッシュを温める（保存は下の history 保存で一緒に行われる）
     prefetch_pedigrees(today_races, tomorrow_races, snapshots, _run_start)
+    # 厳選朝固定（2026-12-29 閣下指示）: 当日初回生成で厳選IDを刻み、
+    # 以後は history の固定記録を正として再選別しない
+    strict_fixed = apply_strict_fixed(history, today_races, tomorrow_races)
     for race in today_races:
         update_snapshot(snapshots, race)
     cutoff = (NOW - timedelta(days=RETENTION_DAYS)).date()
@@ -9706,6 +9847,7 @@ def main():
         "generated_at": NOW.isoformat(),
         "race_date": NOW.strftime("%Y-%m-%d"),
         "status": status,
+        "strict_fixed": strict_fixed,
         "warnings": WARNINGS[:MAX_WARNINGS],
         "races": today_races,
         "tomorrow_races": tomorrow_races,
@@ -9903,6 +10045,9 @@ def main_settle_only():
         else:
             print("[INFO] settle-only: data.json が当日分ではないため"
                   "精算対象なし（通常実行の生成待ち）")
+    # 厳選朝固定（2026-12-29）: settle-only が当日最初の実行でも、
+    # 既存data.jsonの当日レースで固定し、以後は上書きしない
+    strict_fixed = apply_strict_fixed(history, today_races, tomorrow_races)
     source_by_kind = {s["kind"]: s for s in SOURCES}
     attempted = 0
     settled_now = 0
@@ -9966,6 +10111,7 @@ def main_settle_only():
             "generated_at": NOW.isoformat(),
             "race_date": NOW.strftime("%Y-%m-%d"),
             "status": status,
+            "strict_fixed": strict_fixed,
             "races": today_races,
             "tomorrow_races": tomorrow_races,
             "tomorrow_race_count": len(tomorrow_races),

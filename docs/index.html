@@ -647,13 +647,15 @@ function p2aInfo(r) {
 }
 function p2aBadge(r) {
   const x = p2aInfo(r);
+  if (r.strict_fixed === true) return '<span class="badge gold">★ 厳選（朝固定' + (r.strict_fixed_rank ? ' ' + r.strict_fixed_rank + '/6' : '') + '）</span>';
+  if (r.strict_fixed === false) return '';
   return x.ok ? '<span class="badge gold">★ P2 A厳選（差' + x.gap.toFixed(2) + (x.odds==null?'':'・軸' + x.odds.toFixed(1) + '倍') + '）</span>' : '';
 }
 function p2aBlock(r) {
   const x = p2aInfo(r);
   const gapS = x.gap == null ? '算出不可' : x.gap.toFixed(2);
   const oddsS = x.odds == null ? '算出不可（オッズ欠測）' : x.odds.toFixed(1) + '倍';
-  const verdict = x.eligible ? '★ P2 A厳選に該当' : x.ok ? '条件該当だが見送り・ゲート外のため厳選対象外' : 'P2 A厳選条件外';
+  const verdict = r.strict_fixed === true ? '★ 厳選（朝固定・日中再選別なし）' : r.strict_fixed === false ? '厳選外（朝固定）' : x.eligible ? '★ P2 A厳選に該当（未固定・参考）' : x.ok ? '条件該当だが見送り・ゲート外のため厳選対象外' : 'P2 A厳選条件外';
   return '<div class="block"><div class="blocktitle">' + verdict + '（本番軸＋本番相手）</div>' +
     '<div class="small">条件：スコア差1以上（軸オッズ1.8倍以上は参考サブ条件589R・94.1%）。' +
     'このレース：スコア差 ' + gapS + '／軸オッズ ' + oddsS + '。' +
@@ -663,19 +665,31 @@ function p2aBlock(r) {
 function renderP2aSummary() {
   const el = $('p2aSummary');
   if (!el || !DATA) return;
-  const pool = [...(DATA.races || []), ...(DATA.tomorrow_races || [])];
-  const infos = pool.map(r => ({r, x: p2aInfo(r)}));
+  const today = DATA.races || [];
+  const infos = today.map(r => ({r, x: p2aInfo(r)}));
   const cond = infos.filter(v => v.x.ok);
+  const fixed = DATA.strict_fixed && DATA.strict_fixed.today;
+  const line = e => '<div class="small">★ ' + esc(e.course || '') + ' ' +
+    esc(e.race_no ?? '—') + 'R ' + esc(e.name || '') +
+    ' ― 固定時スコア差' + Number(e.gap_at_fix).toFixed(2) +
+    (e.axis_odds_at_fix==null?'':'／軸' + Number(e.axis_odds_at_fix).toFixed(1) + '倍') + '</div>';
+  if (fixed && Array.isArray(fixed.races)) {
+    el.innerHTML = '<div class="block"><div class="blocktitle">★ 厳選（朝固定・最大6）</div>' +
+      '<div class="small">本日全' + today.length + 'R中、厳選 ' + fixed.races.length + 'R（' +
+      esc((fixed.fixed_at || '').slice(11,16)) + '固定・日中はオッズ変動で再選別しません）。' +
+      '条件はP2 Aスコア差1以上・買うレース・差順。現在時点の条件該当は参考で ' + cond.length + 'R。' +
+      '検証1144R：全体80.2%→差1以上882R（除外22.9%）88.5%。100%未満・前方検証中、表示・選別のみで本番買い目は不変。翌日分は翌朝に固定します。</div>' +
+      (fixed.races.length ? fixed.races.map(line).join('') : '<div class="small">厳選対象レースはありません。</div>') + '</div>';
+    return;
+  }
   const elig = infos.filter(v => v.x.eligible);
-  const line = v => '<div class="small">★ ' + esc(v.r.date || '') + ' ' + esc(v.r.course || '') + ' ' +
+  const line2 = v => '<div class="small">★ ' + esc(v.r.course || '') + ' ' +
     esc(v.r.race_no ?? '—') + 'R ' + esc(v.r.name || '') +
     ' ― スコア差' + v.x.gap.toFixed(2) + (v.x.odds==null?'':'／軸' + v.x.odds.toFixed(1) + '倍') + '</div>';
-  el.innerHTML = '<div class="block"><div class="blocktitle">★ P2 A厳選（スコア差1以上）</div>' +
-    '<div class="small">本日・翌日全' + pool.length + 'R中、条件該当 ' + cond.length + 'R／うち見送り・ゲート外を除く厳選対象 ' + elig.length + 'R。' +
-    '検証1144R：全体80.2%→差1以上882R（除外22.9%）88.5%。軸1.8倍以上サブ条件589R・94.1%は参考。100%未満・前方検証中、表示・選別のみで本番買い目は不変。</div>' +
-    (elig.length ? elig.map(line).join('') : '<div class="small">厳選対象レースはありません。</div>') + '</div>';
+  el.innerHTML = '<div class="block"><div class="blocktitle">★ P2 A厳選（未固定・参考）</div>' +
+    '<div class="small">本日全' + today.length + 'R中、条件該当 ' + cond.length + 'R／厳選対象 ' + elig.length + 'R。朝固定が入るまでは参考表示です。</div>' +
+    (elig.length ? elig.map(line2).join('') : '<div class="small">厳選対象レースはありません。</div>') + '</div>';
 }
-
 function skipInfo(r) {
   /* 見送り表示（2026-12-27 閣下指示）：最強版ガード見送りとゲート外を
      理由・最低利益・トリガミ確率つきで明示する。表示専用、買い目不変。 */
