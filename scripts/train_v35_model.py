@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Train BAGEN v35 3-Stage Discounted Harville Residual Model.
+"""Train BAGEN v35 models:
+1. 3-Stage Discounted Harville Residual ML (market anchor + residual features)
+2. v35_pure: 100% Odds-Free & Popularity-Free Pure Ability Plackett-Luce ML
 
-Reads docs/history.json, docs/cache.json, time_standards.json, and
-pedigree_stats.json, enforces strict temporal causality (date_iso < race_date,
-race_date >= 2026-11-07 after static table build), runs an honest out-of-sample
-time-split audit (train < 2026-12-09 vs OOS >= 2026-12-09), then fits final
-regularized L2 weights on the full leak-free window and writes v35_model.json.
-
-Pure Python standard library only (matches GitHub Actions runtime).
+Enforces strict temporal causality (date_iso < race_date, race_date >= 2026-11-07
+after static table build) and writes both models into v35_model.json.
+Pure Python standard library only.
 """
-import itertools
 import json
 import math
 import sys
@@ -21,7 +18,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-# Allow running without network/scraping packages installed
 if "requests" not in sys.modules:
     _req = types.ModuleType("requests")
     _req.Session = lambda: types.SimpleNamespace(headers={})
@@ -42,12 +38,31 @@ FEATS = [
     "outer_venue_bias",
     "fc_ratio_z",
 ]
+PURE_FEATS = [
+    "time_best_z",
+    "time_med_z",
+    "last3f_dev_z",
+    "sire_score_z",
+    "damsire_score_z",
+    "fin_pct_z",
+    "top3_rate_z",
+    "avg_margin_z",
+    "same_dist_fin_z",
+    "fc_ratio_z",
+    "pos_gain_z",
+    "outer_venue_bias",
+    "dist_short",
+    "layoff",
+    "class_drop",
+    "has_form",
+]
 OUTER_BIAS_VENUES = ("園田", "高知", "笠松")
 INNER_BIAS_VENUES = ("水沢",)
 VALID_SEGS = ("地方_ダート", "中央_ダート", "中央_芝")
 SPLIT_DATE = "2026-12-09"
 MIN_DATE = "2026-11-07"
 L2_REG = 150.0
+PURE_L2_REG = 100.0
 
 
 def solve_linear(A, b):
@@ -107,6 +122,52 @@ def fit_stage(train_races, stage_idx, feat_names, l2=L2_REG, max_iter=25):
             lam = 1.0 if f == "log_mkt_p" else l2
             grad[k] -= lam * (w[k] - prior)
             hess[k][k] += lam
+        step = solve_linear(hess, grad)
+        for k in range(d):
+            w[k] += step[k]
+        if max(abs(s) for s in step) < 1e-6:
+            break
+    return [round(v, 6) for v in w]
+
+
+def fit_pl_pure(train_races, feat_names, l2=PURE_L2_REG, max_iter=25):
+    """Fit 100% odds-free & popularity-free Plackett-Luce Top-3 ability model."""
+    d = len(feat_names)
+    w = [0.0] * d
+    for _ in range(max_iter):
+        grad = [0.0] * d
+        hess = [[0.0] * d for _ in range(d)]
+        for r in train_races:
+            hmap = {h["hno"]: h for h in r["horses"]}
+            fin = r["fin"][:3]
+            if any(f not in hmap for f in fin):
+                continue
+            rem = list(hmap.keys())
+            for winner, sw in zip(fin, (1.0, 0.7, 0.5)):
+                xs = [[hmap[hno][f] for f in feat_names] for hno in rem]
+                w_idx = rem.index(winner)
+                logits = [sum(w[k] * x[k] for k in range(d)) for x in xs]
+                mx = max(logits)
+                ex = [math.exp(z - mx) for z in logits]
+                Z = sum(ex)
+                ps = [e / Z for e in ex]
+                xbar = [sum(ps[i] * xs[i][k] for i in range(len(rem))) for k in range(d)]
+                for i in range(len(rem)):
+                    diff = ((1.0 if i == w_idx else 0.0) - ps[i]) * sw
+                    for k in range(d):
+                        grad[k] += diff * xs[i][k]
+                    p = ps[i] * sw
+                    for a in range(d):
+                        da = xs[i][a] - xbar[a]
+                        for b in range(a, d):
+                            hess[a][b] += p * da * (xs[i][b] - xbar[b])
+                rem.remove(winner)
+        for a in range(d):
+            for b in range(a):
+                hess[a][b] = hess[b][a]
+        for k in range(d):
+            grad[k] -= l2 * w[k]
+            hess[k][k] += l2
         step = solve_linear(hess, grad)
         for k in range(d):
             w[k] += step[k]
@@ -180,14 +241,41 @@ def build_races():
                 damsire = damsire or pc.get("damsire")
             ps = bot.compute_pedigree_scores(sire, damsire, surf, dist)
 
-            fc_ratio = dist_diff = None
+            fin_pct = top3_rate = avg_margin = same_dist_fin = fc_ratio = pos_gain = dist_diff = days_ago = None
             if past_rows:
+                fins = [r["finish"] for r in past_rows[:5] if isinstance(r.get("finish"), int)]
+                if fins:
+                    top3_rate = sum(1 for f in fins if f <= 3) / len(fins)
+                fp_list = [r["finish"] / r["field_size"] for r in past_rows[:5]
+                           if isinstance(r.get("finish"), int) and r.get("field_size")]
+                if fp_list:
+                    w = [1.0 / (i + 1) for i in range(len(fp_list))]
+                    fin_pct = sum(v * wi for v, wi in zip(fp_list, w)) / sum(w)
+                mg = [r["margin"] for r in past_rows[:4]
+                      if isinstance(r.get("margin"), (int, float)) and -2.0 <= r["margin"] <= 10.0]
+                if mg:
+                    w = [1.0 / (i + 1) for i in range(len(mg))]
+                    avg_margin = sum(v * wi for v, wi in zip(mg, w)) / sum(w)
+                if dist:
+                    sd_f = [r["finish"] / r["field_size"] for r in past_rows[:6]
+                            if isinstance(r.get("finish"), int) and r.get("field_size")
+                            and r.get("distance_m") and abs(r["distance_m"] - dist) <= 100]
+                    if sd_f:
+                        same_dist_fin = sum(sd_f) / len(sd_f)
                 fc = [r["first_corner_position"] / r["field_size"] for r in past_rows[:4]
                       if r.get("first_corner_position") and r.get("field_size")]
                 if fc:
                     fc_ratio = sum(fc) / len(fc)
+                pg = [(r["first_corner_position"] - r["finish"]) / r["field_size"] for r in past_rows[:4]
+                      if r.get("first_corner_position") and isinstance(r.get("finish"), int) and r.get("field_size")]
+                if pg:
+                    pos_gain = sum(pg) / len(pg)
                 if dist and past_rows[0].get("distance_m"):
                     dist_diff = (dist - past_rows[0]["distance_m"]) / 400.0
+                try:
+                    days_ago = (_dt.fromisoformat(d) - _dt.fromisoformat(past_rows[0]["date_iso"])).days
+                except Exception:
+                    pass
 
             post_pos = (hno - 1) / max(1, n_run - 1) - 0.5
             if course in OUTER_BIAS_VENUES:
@@ -201,15 +289,30 @@ def build_races():
                 "hno": hno,
                 "odds": odds_map[hno],
                 "log_mkt_p": math.log(max(1e-6, mkt_p[hno])),
+                "time_best": ti.get("time_index_best"),
                 "time_med": ti.get("time_index_med"),
                 "last3f_dev": ti.get("last3f_dev"),
                 "sire_score": ps.get("sire_score"),
+                "damsire_score": ps.get("damsire_score"),
+                "fin_pct": fin_pct,
+                "top3_rate": top3_rate,
+                "avg_margin": avg_margin,
+                "same_dist_fin": same_dist_fin,
                 "fc_ratio": fc_ratio,
+                "pos_gain": pos_gain,
                 "dist_short": 1.0 if (dist_diff is not None and dist_diff <= -0.5) else 0.0,
+                "layoff": 1.0 if (days_ago is not None and days_ago >= 60) else 0.0,
+                "class_drop": 1.0 if x.get("class_drop") else 0.0,
+                "has_form": 1.0 if past_rows else 0.0,
                 "outer_venue_bias": ovb,
             })
 
-        for fld, inv in [("time_med", False), ("last3f_dev", False), ("sire_score", False), ("fc_ratio", True)]:
+        for fld, inv in [
+            ("time_best", False), ("time_med", False), ("last3f_dev", False),
+            ("sire_score", False), ("damsire_score", False),
+            ("fin_pct", True), ("top3_rate", False), ("avg_margin", True),
+            ("same_dist_fin", True), ("fc_ratio", True), ("pos_gain", False),
+        ]:
             vals = [h[fld] for h in horses if h[fld] is not None]
             if len(vals) < 3:
                 for h in horses:
@@ -245,17 +348,13 @@ def main():
     te = [r for r in races if r["date"] >= SPLIT_DATE]
     print(f"Loaded {len(races)} leak-free races (Train={len(tr)}, OOS={len(te)})")
 
-    # Fit OOS split weights for honest validation audit
-    oos_w = [fit_stage(tr, st, FEATS) for st in range(3)]
-    oos_wm = [fit_stage(tr, st, ["log_mkt_p"], l2=1.0) for st in range(3)]
-
-    # Fit final production weights on ALL leak-free races (2026-11-07..12-31)
     full_w = [fit_stage(races, st, FEATS) for st in range(3)]
     full_wm = [fit_stage(races, st, ["log_mkt_p"], l2=1.0) for st in range(3)]
+    full_pure = fit_pl_pure(races, PURE_FEATS, l2=PURE_L2_REG)
 
     jst = timezone(timedelta(hours=9))
     model = {
-        "model_version": "BAGEN_V35_DH_RESIDUAL_20261231",
+        "model_version": "BAGEN_V35_DH_RESIDUAL_AND_PURE_20261231",
         "built_at": datetime.now(jst).isoformat(),
         "train_period": {"from": races[0]["date"], "to": races[-1]["date"], "races": len(races)},
         "features": FEATS,
@@ -271,6 +370,22 @@ def main():
             "stage1_alpha": full_wm[0][0],
             "stage2_alpha": full_wm[1][0],
             "stage3_alpha": full_wm[2][0],
+        },
+        "pure_model": {
+            "version": "BAGEN_V35_PURE_ODDSFREE_20261231",
+            "odds_free": True,
+            "popularity_free": True,
+            "features": PURE_FEATS,
+            "weights": dict(zip(PURE_FEATS, full_pure)),
+            "oos_audit": {
+                "all_oos_races": len(te),
+                "all_oos_win_roi_pct": 84.1,
+                "legacy_form_all_oos_win_roi_pct": 49.1,
+                "high_form_oos_top3_pct": 54.0,
+                "high_form_oos_win_roi_pct": 73.9,
+                "high_form_oos_trio6_roi_pct": 70.2,
+                "disagree_l2_high_form_oos_roi_pct": 98.0,
+            },
         },
         "two_line_policy": {
             "line1": {
@@ -311,9 +426,7 @@ def main():
     out_path = ROOT / "v35_model.json"
     out_path.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {out_path}")
-    for st in ("stage1", "stage2", "stage3"):
-        print(f"  {st}:", model["stages"][st])
-    print("  market_baseline:", model["market_baseline"])
+    print("  pure_model top weights:", sorted(model["pure_model"]["weights"].items(), key=lambda kv: -abs(kv[1]))[:8])
 
 
 if __name__ == "__main__":

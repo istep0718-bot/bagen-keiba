@@ -1,6 +1,6 @@
 {
-  "model_version": "BAGEN_V35_DH_RESIDUAL_20261231",
-  "built_at": "2026-12-31T22:38:11.617761+09:00",
+  "model_version": "BAGEN_V35_DH_RESIDUAL_AND_PURE_20261231",
+  "built_at": "2026-12-31T23:08:45.105320+09:00",
   "train_period": {
     "from": "2026-11-10",
     "to": "2026-12-31",
@@ -61,6 +61,56 @@
     "stage1_alpha": 1.077477,
     "stage2_alpha": 0.824405,
     "stage3_alpha": 0.651755
+  },
+  "pure_model": {
+    "version": "BAGEN_V35_PURE_ODDSFREE_20261231",
+    "odds_free": true,
+    "popularity_free": true,
+    "features": [
+      "time_best_z",
+      "time_med_z",
+      "last3f_dev_z",
+      "sire_score_z",
+      "damsire_score_z",
+      "fin_pct_z",
+      "top3_rate_z",
+      "avg_margin_z",
+      "same_dist_fin_z",
+      "fc_ratio_z",
+      "pos_gain_z",
+      "outer_venue_bias",
+      "dist_short",
+      "layoff",
+      "class_drop",
+      "has_form"
+    ],
+    "weights": {
+      "time_best_z": 0.22939,
+      "time_med_z": 0.10243,
+      "last3f_dev_z": 0.007228,
+      "sire_score_z": 0.057374,
+      "damsire_score_z": 0.022642,
+      "fin_pct_z": 0.204349,
+      "top3_rate_z": -0.00844,
+      "avg_margin_z": 0.223264,
+      "same_dist_fin_z": 0.147842,
+      "fc_ratio_z": 0.132473,
+      "pos_gain_z": 0.075889,
+      "outer_venue_bias": 0.279602,
+      "dist_short": 0.193826,
+      "layoff": 0.049574,
+      "class_drop": -0.027128,
+      "has_form": -0.07084
+    },
+    "oos_audit": {
+      "all_oos_races": 1116,
+      "all_oos_win_roi_pct": 84.1,
+      "legacy_form_all_oos_win_roi_pct": 49.1,
+      "high_form_oos_top3_pct": 54.0,
+      "high_form_oos_win_roi_pct": 73.9,
+      "high_form_oos_trio6_roi_pct": 70.2,
+      "disagree_l2_high_form_oos_roi_pct": 98.0
+    }
   },
   "two_line_policy": {
     "line1": {

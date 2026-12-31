@@ -3209,6 +3209,7 @@ def score_runners(runners, surface, venue, going=None, weather=None):
         if h["score_confidence"] < 60:
             reasons.append("取得項目が少なく評価の不確実性が高い")
     apply_v35_scoring(runners, surface, venue)
+    apply_v35_pure_scoring(runners, surface, venue)
     ranked = sorted(runners, key=lambda x: (-x["score"], x["horse_no"]))
     for rank, h in enumerate(ranked, 1):
         h["rank"] = rank
@@ -3343,6 +3344,148 @@ def apply_v35_scoring(runners, surface, venue):
             reasons.append(f"v35残差ML評価プラス（ブースト{boost:.3f}倍・時計/血統/距離短縮/枠補正）")
         elif boost <= 0.97:
             reasons.append(f"v35残差ML評価やや割引（ブースト{boost:.3f}倍）")
+
+
+def apply_v35_pure_scoring(runners, surface, venue):
+    """v35.0 Pure: オッズ・過去人気を100%排除した純粋能力ML（Plackett-Luce）。
+    時計指数・上がり3F・父/母父血統・近走着順百分位/着差/同距離・通過順・
+    距離短縮・間隔・クラス降級・場別枠バイアスのみで評価し、
+    「オッズ通り vs 馬玄純粋（オッズ無視） vs 馬玄v35統合」を比較可能にする。"""
+    for h in runners:
+        h["v35_pure_score"] = None
+        h["v35_pure_prob"] = None
+        h["v35_pure_rank"] = None
+        h["v35_pure_value_tag"] = False
+    pure_cfg = (V35_MODEL or {}).get("pure_model") or {}
+    weights = pure_cfg.get("weights") or {}
+    if not weights or not runners or len(runners) < 5:
+        return
+    outer_venues = set(V35_MODEL.get("outer_bias_venues") or ("園田", "高知", "笠松"))
+    inner_venues = set(V35_MODEL.get("inner_bias_venues") or ("水沢",))
+    n_run = len(runners)
+
+    feats = {}
+    for h in runners:
+        hno = h["horse_no"]
+        form = h.get("past_form") or {}
+        rows = form.get("recent_results") or []
+        cur_dist = h.get("distance_m")
+        fin_pct = top3_rate = avg_margin = same_dist_fin = fc_ratio = pos_gain = dist_diff = days_ago = None
+        if rows:
+            fins = [r["finish"] for r in rows[:5] if isinstance(r.get("finish"), int)]
+            if fins:
+                top3_rate = sum(1 for f in fins if f <= 3) / len(fins)
+            fp_list = [r["finish"] / r["field_size"] for r in rows[:5]
+                       if isinstance(r.get("finish"), int) and r.get("field_size")]
+            if fp_list:
+                w = [1.0 / (i + 1) for i in range(len(fp_list))]
+                fin_pct = sum(v * wi for v, wi in zip(fp_list, w)) / sum(w)
+            mg = [r["margin"] for r in rows[:4]
+                  if isinstance(r.get("margin"), (int, float)) and -2.0 <= r["margin"] <= 10.0]
+            if mg:
+                w = [1.0 / (i + 1) for i in range(len(mg))]
+                avg_margin = sum(v * wi for v, wi in zip(mg, w)) / sum(w)
+            if cur_dist:
+                sd_f = [r["finish"] / r["field_size"] for r in rows[:6]
+                        if isinstance(r.get("finish"), int) and r.get("field_size")
+                        and r.get("distance_m") and abs(r["distance_m"] - cur_dist) <= 100]
+                if sd_f:
+                    same_dist_fin = sum(sd_f) / len(sd_f)
+            fc = [r["first_corner_position"] / r["field_size"] for r in rows[:4]
+                  if r.get("first_corner_position") and r.get("field_size")]
+            if fc:
+                fc_ratio = sum(fc) / len(fc)
+            pg = [(r["first_corner_position"] - r["finish"]) / r["field_size"] for r in rows[:4]
+                  if r.get("first_corner_position") and isinstance(r.get("finish"), int) and r.get("field_size")]
+            if pg:
+                pos_gain = sum(pg) / len(pg)
+            if cur_dist and rows[0].get("distance_m"):
+                dist_diff = (cur_dist - rows[0]["distance_m"]) / 400.0
+            days_ago = (form.get("interval") or {}).get("last_race_days_ago")
+        if fc_ratio is None:
+            fc_ratio = (form.get("style") or {}).get("first_corner_ratio_avg")
+        post_pos = (hno - 1) / max(1, n_run - 1) - 0.5
+        if venue in outer_venues:
+            ovb = post_pos
+        elif venue in inner_venues:
+            ovb = -post_pos
+        else:
+            ovb = 0.0
+        feats[hno] = {
+            "time_best": h.get("time_index_best"),
+            "time_med": h.get("time_index_med"),
+            "last3f_dev": h.get("last3f_dev"),
+            "sire_score": h.get("sire_score"),
+            "damsire_score": h.get("damsire_score"),
+            "fin_pct": fin_pct,
+            "top3_rate": top3_rate,
+            "avg_margin": avg_margin,
+            "same_dist_fin": same_dist_fin,
+            "fc_ratio": fc_ratio,
+            "pos_gain": pos_gain,
+            "outer_venue_bias": ovb,
+            "dist_short": 1.0 if (dist_diff is not None and dist_diff <= -0.5) else 0.0,
+            "layoff": 1.0 if (days_ago is not None and days_ago >= 60) else 0.0,
+            "class_drop": 1.0 if h.get("class_drop") else 0.0,
+            "has_form": 1.0 if rows else 0.0,
+        }
+
+    for fld, inv in (
+        ("time_best", False), ("time_med", False), ("last3f_dev", False),
+        ("sire_score", False), ("damsire_score", False),
+        ("fin_pct", True), ("top3_rate", False), ("avg_margin", True),
+        ("same_dist_fin", True), ("fc_ratio", True), ("pos_gain", False),
+    ):
+        vals = [f[fld] for f in feats.values() if f[fld] is not None]
+        if len(vals) < 3:
+            for f in feats.values():
+                f[fld + "_z"] = 0.0
+        else:
+            mu = sum(vals) / len(vals)
+            sd = math.sqrt(sum((v - mu) ** 2 for v in vals) / len(vals)) or 1.0
+            for f in feats.values():
+                if f[fld] is None:
+                    f[fld + "_z"] = 0.0
+                else:
+                    z = (f[fld] - mu) / sd
+                    if inv:
+                        z = -z
+                    f[fld + "_z"] = max(-3.0, min(3.0, z))
+
+    logits = {}
+    for hno, f in feats.items():
+        logits[hno] = sum(float(wt) * float(f.get(k, 0.0)) for k, wt in weights.items())
+    mx = max(logits.values())
+    ex = {hno: math.exp(v - mx) for hno, v in logits.items()}
+    z_sum = sum(ex.values())
+
+    # Rank strictly by pure logit (ties broken by horse_no)
+    pure_order = sorted(runners, key=lambda h: (-logits[h["horse_no"]], h["horse_no"]))
+    pure_rank_map = {h["horse_no"]: idx + 1 for idx, h in enumerate(pure_order)}
+
+    # Market rank only for tagging divergence AFTER pure rank is already fixed!
+    odds_present = [(float(h["odds"]), h["horse_no"]) for h in runners
+                    if isinstance(h.get("odds"), (int, float)) and h["odds"] > 0]
+    odds_present.sort()
+    mkt_rank_map = {hno: idx + 1 for idx, (_, hno) in enumerate(odds_present)}
+
+    for h in runners:
+        hno = h["horse_no"]
+        p_logit = logits[hno]
+        p_prob = ex[hno] / z_sum
+        p_rank = pure_rank_map[hno]
+        p_score = round(10.0 + 4.0 * p_logit, 2)
+        h["v35_pure_score"] = p_score
+        h["v35_pure_prob"] = round(p_prob, 5)
+        h["v35_pure_rank"] = p_rank
+        # Upgrade odds_free_score to strictly 100%-odds-free & popularity-free v35_pure
+        h["odds_free_score"] = p_score
+        o = h.get("odds")
+        mr = mkt_rank_map.get(hno)
+        if p_rank <= 2 and mr is not None and mr >= 4 and isinstance(o, (int, float)) and 4.0 <= o <= 25.0:
+            h["v35_pure_value_tag"] = True
+            h.setdefault("reasons", []).append(
+                f"オッズ無視純粋ML {p_rank}位 × 市場{mr}人気（乖離穴候補）")
 
 
 def select_outsiders(ranked):
@@ -5857,6 +6000,10 @@ def update_snapshot(snapshots, race):
                  "v35_win_prob": h.get("v35_win_prob"),
                  "v35_mkt_win_prob": h.get("v35_mkt_win_prob"),
                  "v35_boost": h.get("v35_boost"),
+                 "v35_pure_rank": h.get("v35_pure_rank"),
+                 "v35_pure_score": h.get("v35_pure_score"),
+                 "v35_pure_prob": h.get("v35_pure_prob"),
+                 "v35_pure_value_tag": h.get("v35_pure_value_tag"),
                  # v34.14: 馬IDと血統を前方保存する（将来の馬単位検証の鍵。
                  # 未解決の馬は None のまま＝未取得を明示する）
                  "horse_id": h.get("horse_id"),
@@ -5893,6 +6040,10 @@ def update_snapshot(snapshots, race):
                  "v35_win_prob": h.get("v35_win_prob"),
                  "v35_mkt_win_prob": h.get("v35_mkt_win_prob"),
                  "v35_boost": h.get("v35_boost"),
+                 "v35_pure_rank": h.get("v35_pure_rank"),
+                 "v35_pure_score": h.get("v35_pure_score"),
+                 "v35_pure_prob": h.get("v35_pure_prob"),
+                 "v35_pure_value_tag": h.get("v35_pure_value_tag"),
                  # v34.18: クラス（格）も全頭分を残す（34.17 は top5 のみ）
                  "today_class_rank": h.get("today_class_rank"),
                  "class_drop": h.get("class_drop"),
@@ -10286,6 +10437,7 @@ def main():
                 reverse=True
             ),
         },
+        "three_way_comparison": compute_three_way_comparison(snapshots),
     }
     save_json(OUT, data)
     print(f"{ENGINE_VERSION} | status={status} | today={len(today_races)} | "
@@ -10295,6 +10447,142 @@ def main():
     for msg in WARNINGS:
         print("[DIAGNOSTIC]", msg)
     print("=== FINISHED ===")
+
+
+def compute_three_way_comparison(snapshots):
+    """v35.0: 「オッズ通り vs 馬玄純粋（オッズ無視ML） vs 馬玄v35統合」の前方3系統比較。
+    v35_pure_rank が記録された確定レース（2027-01-01以降の前方蓄積）だけを対象に、
+    同一レース上で3系統の1着率・3着内率・単勝ROI・3連複6点ROIと直接対決を集計する。"""
+    import itertools as _it
+
+    def _empty_bucket():
+        return {"races": 0, "top1_win": 0, "top1_top3": 0,
+                "win_cost": 0, "win_return": 0.0,
+                "trio6_races": 0, "trio6_hit": 0, "trio6_cost": 0, "trio6_return": 0.0}
+
+    buckets = {
+        "market_only": _empty_bucket(),
+        "v35_pure": _empty_bucket(),
+        "v35_hybrid": _empty_bucket(),
+    }
+    h2h = {"races": 0, "market_win": 0, "pure_win": 0,
+           "market_top3": 0, "pure_top3": 0,
+           "market_win_return": 0.0, "pure_win_return": 0.0}
+    div = {"picks": 0, "win": 0, "top3": 0, "win_return": 0.0}
+    dates = []
+
+    for s in (snapshots or {}).values():
+        if not s.get("settlement_complete"):
+            continue
+        fp = s.get("frozen_prediction") or {}
+        ah = fp.get("all_horses") or []
+        fin = s.get("result_finishes") or []
+        if len(ah) < 5 or len(fin) < 3:
+            continue
+        if not any(h.get("v35_pure_rank") is not None for h in ah):
+            continue
+        lo = s.get("last_odds") or {}
+        odds_map = {}
+        for h in ah:
+            hno = h.get("horse_no")
+            o = lo.get(str(hno)) or h.get("odds")
+            if isinstance(o, (int, float)) and o > 0:
+                odds_map[hno] = float(o)
+        if len(odds_map) < len(ah) * 0.85 or fin[0] not in odds_map:
+            continue
+        if s.get("date"):
+            dates.append(s["date"])
+        fset = frozenset(fin[:3])
+        trio_pay = s.get("trio_payout")
+
+        valid_ah = [h for h in ah if h.get("horse_no") in odds_map]
+        rk_mkt = sorted(valid_ah, key=lambda h: (odds_map[h["horse_no"]], h["horse_no"]))
+        rk_pure = sorted(valid_ah, key=lambda h: (h.get("v35_pure_rank") or 999, h["horse_no"]))
+        rk_hyb = sorted(valid_ah, key=lambda h: (h.get("rank") or 999, h["horse_no"]))
+
+        for name, rk in (("market_only", rk_mkt), ("v35_pure", rk_pure), ("v35_hybrid", rk_hyb)):
+            b = buckets[name]
+            a = rk[0]["horse_no"]
+            b["races"] += 1
+            b["win_cost"] += 100
+            if a == fin[0]:
+                b["top1_win"] += 1
+                b["win_return"] += odds_map[a] * 100.0
+            if a in fset:
+                b["top1_top3"] += 1
+            if trio_pay and len(rk) >= 5:
+                b["trio6_races"] += 1
+                b["trio6_cost"] += 600
+                ps = [x["horse_no"] for x in rk[1:5]]
+                cbs = [frozenset((a, x, y)) for x, y in _it.combinations(ps, 2)]
+                if fset in cbs:
+                    b["trio6_hit"] += 1
+                    b["trio6_return"] += float(trio_pay)
+
+        m1 = rk_mkt[0]["horse_no"]
+        p1 = rk_pure[0]["horse_no"]
+        if m1 != p1:
+            h2h["races"] += 1
+            if m1 == fin[0]:
+                h2h["market_win"] += 1
+                h2h["market_win_return"] += odds_map[m1] * 100.0
+            if m1 in fset:
+                h2h["market_top3"] += 1
+            if p1 == fin[0]:
+                h2h["pure_win"] += 1
+                h2h["pure_win_return"] += odds_map[p1] * 100.0
+            if p1 in fset:
+                h2h["pure_top3"] += 1
+
+        for h in valid_ah:
+            if h.get("v35_pure_value_tag"):
+                hno = h["horse_no"]
+                div["picks"] += 1
+                if hno == fin[0]:
+                    div["win"] += 1
+                    div["win_return"] += odds_map[hno] * 100.0
+                if hno in fset:
+                    div["top3"] += 1
+
+    def _fmt(b):
+        n = b["races"]
+        tn = b["trio6_races"]
+        return {
+            "races": n,
+            "top1_win_pct": round(b["top1_win"] / n * 100, 1) if n else None,
+            "top1_top3_pct": round(b["top1_top3"] / n * 100, 1) if n else None,
+            "win_roi_pct": round(b["win_return"] / b["win_cost"] * 100, 1) if b["win_cost"] else None,
+            "trio6_races": tn,
+            "trio6_hit_pct": round(b["trio6_hit"] / tn * 100, 1) if tn else None,
+            "trio6_roi_pct": round(b["trio6_return"] / b["trio6_cost"] * 100, 1) if b["trio6_cost"] else None,
+        }
+
+    hn = h2h["races"]
+    dn = div["picks"]
+    return {
+        "schema": "bagen_three_way_v1",
+        "period": {"from": min(dates) if dates else None, "to": max(dates) if dates else None},
+        "races": buckets["market_only"]["races"],
+        "market_only": _fmt(buckets["market_only"]),
+        "v35_pure": _fmt(buckets["v35_pure"]),
+        "v35_hybrid": _fmt(buckets["v35_hybrid"]),
+        "head_to_head_disagree": {
+            "races": hn,
+            "market_win_pct": round(h2h["market_win"] / hn * 100, 1) if hn else None,
+            "pure_win_pct": round(h2h["pure_win"] / hn * 100, 1) if hn else None,
+            "market_top3_pct": round(h2h["market_top3"] / hn * 100, 1) if hn else None,
+            "pure_top3_pct": round(h2h["pure_top3"] / hn * 100, 1) if hn else None,
+            "market_win_roi_pct": round(h2h["market_win_return"] / (hn * 100) * 100, 1) if hn else None,
+            "pure_win_roi_pct": round(h2h["pure_win_return"] / (hn * 100) * 100, 1) if hn else None,
+        },
+        "pure_value_picks": {
+            "picks": dn,
+            "win_pct": round(div["win"] / dn * 100, 1) if dn else None,
+            "top3_pct": round(div["top3"] / dn * 100, 1) if dn else None,
+            "win_roi_pct": round(div["win_return"] / (dn * 100) * 100, 1) if dn else None,
+        },
+        "oos_reference_202612": (V35_MODEL.get("pure_model") or {}).get("oos_audit"),
+    }
 
 
 def _settle_target_reached(race):
