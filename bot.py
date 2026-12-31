@@ -4291,15 +4291,16 @@ def _select_strict_entries(races):
             if boost is None and isinstance(axis, dict):
                 boost = axis.get("v35_boost")
             v35_line = tk.get("v35_line") or ""
-            # v35は残差ブースト順（同点はL2高配当→L1安定→スコア差順）
+            # v35は回収率最上位のL2（高配当3連複6点）を最優先し、残枠をL1（安定単複）で埋める。
+            # 各ライン内は残差ブースト降順→スコア差降順。
+            line_prio = 2 if v35_line == "L2" else (1 if v35_line == "L1" else 0)
             sort_key = (
-                1 if v35_line in ("L1", "L2") else 0,
+                line_prio,
                 float(boost) if boost is not None else 0.0,
-                1 if v35_line == "L2" else 0,
                 float(gap or 0.0),
             )
             cand.append((sort_key, gap or 0.0, r, axis, v35_line, boost))
-    cand.sort(key=lambda x: (-x[0][0], -x[0][1], -x[0][2], -x[0][3],
+    cand.sort(key=lambda x: (-x[0][0], -x[0][1], -x[0][2],
                              str(x[2].get("post_time") or ""),
                              str(x[2].get("course") or ""),
                              x[2].get("race_no") or 0, str(x[2].get("id") or "")))
