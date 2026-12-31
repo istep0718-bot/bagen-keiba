@@ -448,121 +448,73 @@ ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 </section>
 
 <section data-panel="ura" style="display:none">
-<div class="sectionhead"><h2>裏モード（shadow計測）</h2><span class="small" id="uraUpdated">—</span></div>
-<p class="small">裏で計測専用に回している系統の成績です。本番の選定・配分には使っていません。いずれも紙上検証（ペーパー）です。</p>
+<div class="sectionhead"><h2>裏モード（v35.1 シャドウ実験室）</h2><span class="small" id="uraUpdated">—</span></div>
+<p class="small">v35.1 以降の前方計測専用ボードです。旧v34時代の役割を終えた11種のシャドウは廃止し、次の回収率改善に直結する精鋭5計測だけを並走させています（本番成績とは独立・紙上検証）。</p>
+
+<div class="sectionhead"><h2>① Line2 トリガミ対策 比較（案A本番 vs 案B系シャドウ）</h2><span class="small" id="uraL2Period">—</span></div>
 <div class="panel">
 <div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
+<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">トリガミ</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th><th style="text-align:right">最大連敗</th></tr></thead>
 <tbody id="uraBody"></tbody>
 </table></div>
+<div id="uraRoiChart" style="margin-top:12px"></div>
 <p class="small" id="uraTableNote" style="margin-top:8px"></p>
 </div>
-<div class="sectionhead"><h2>回収率の比較</h2><span class="small">100%＝損益ゼロのライン</span></div>
-<div class="panel"><div id="uraRoiChart"></div></div>
-<div class="sectionhead"><h2>HYBRID_SHADOW 標本の進捗</h2><span class="small">比較可能標本（精算済み）／目標200件</span></div>
-<div class="panel"><div id="uraHybrid"></div></div>
-<div class="sectionhead"><h2>累積損益の推移</h2><span class="small">日次・精算履歴から集計</span></div>
+
+<div class="sectionhead"><h2>② v35.1 日次累積損益の推移</h2><span class="small">案A本番・案Bシャドウ・A+B合体・Line1比較</span></div>
 <div class="panel">
 <div id="uraLineChart"></div>
 <div class="uralegend" id="uraLegend"></div>
 <p class="small" id="uraNote" style="margin-top:8px"></p>
 </div>
-<div class="sectionhead"><h2>その他のシャドウ系統</h2><span class="small">集計（stats）の公表値・最大DDは公表がある系統のみ</span></div>
+
+<div class="sectionhead"><h2>③ Line1 改善シャドウ（薄利・トリガミ対策）</h2><span class="small">強本命1.1〜1.6倍・同一レース比較</span></div>
 <div class="panel">
 <div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraExtraBody"></tbody>
+<thead><tr><th>買い方</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">トリガミ</th><th style="text-align:right">薄利(&lt;1.25x)</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
+<tbody id="uraL1Body"></tbody>
 </table></div>
-<p class="small" id="uraExtraNote" style="margin-top:8px"></p>
+<p class="small" id="uraL1Note" style="margin-top:8px"></p>
 </div>
-<div class="sectionhead"><h2>候補プール拡張（pool_shadow）</h2><span class="small">本精算の同一レースでの仮想成績</span></div>
+
+<div class="sectionhead"><h2>④ 3系統リアル対決 ＆ 純粋ML不一致シャドウ</h2><span class="small" id="ura3WayHead">オッズ通り vs 馬玄純粋(オッズ無視ML) vs 馬玄v35統合</span></div>
 <div class="panel">
+<h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">全確定レース 3系統比較（同一レース）</h3>
 <div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraPoolBody"></tbody>
+<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">1着率</th><th style="text-align:right">3着内率</th><th style="text-align:right">単勝ROI</th><th style="text-align:right">3連複6点的中</th><th style="text-align:right">3連複6点ROI</th></tr></thead>
+<tbody id="ura3WayBody"></tbody>
 </table></div>
-<p class="small" id="uraPoolNote" style="margin-top:8px"></p>
+<p class="small" id="ura3WayNote" style="margin-top:8px"></p>
+<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">Line2 純粋ML不一致シャドウ（オッズ1位 ≠ 馬玄純粋1位）</h3>
+<div class="tablewrap"><table class="uratable" style="min-width:0">
+<thead><tr><th>区分</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">トリガミ</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
+<tbody id="uraDisagreeBody"></tbody>
+</table></div>
+<p class="small" id="uraDisagreeNote" style="margin-top:8px"></p>
 </div>
-<div class="sectionhead"><h2>第3次シャドウ検証（phase3）</h2><span class="small" id="uraP3Head">—</span></div>
+
+<div class="sectionhead"><h2>⑤ CLV（直前オッズ優位性）＆ スチーム監視</h2><span class="small">予想時オッズ vs 締切最終オッズ</span></div>
 <div class="panel">
-<h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">AXIS-SURVIVAL（軸が3着内に入る確率の推定）</h3>
 <div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraP3AxisBody"></tbody>
+<thead><tr><th>指標</th><th style="text-align:right">対象数</th><th style="text-align:right">平均CLV / 3着内率</th><th style="text-align:right">売れ込み率 / 勝率</th><th style="text-align:right">単勝ROI</th></tr></thead>
+<tbody id="uraClvBody"></tbody>
 </table></div>
-<p class="small" id="uraP3AxisNote" style="margin-top:8px"></p>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">CENTRAL-VALIDATION（開催・馬場の固定区分別）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraP3CentralBody"></tbody>
-</table></div>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">COMBINATION-ENGINE（3連複の組み合わせ再配分）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraP3CombBody"></tbody>
-</table></div>
-<p class="small" id="uraP3CombNote" style="margin-top:8px"></p>
+<p class="small" id="uraClvNote" style="margin-top:8px"></p>
 </div>
-<div class="sectionhead"><h2>第2次シャドウ検証（phase2）</h2><span class="small" id="uraP2Head">—</span></div>
+
+<div class="sectionhead"><h2>⑥ 開催場×馬場別 v35本番成績</h2><span class="small">苦手場の早期発見・止血モニター</span></div>
 <div class="panel">
-<h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">P6 人気ゲート（判断時点の人気で購入を絞る）</h3>
+<h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">種別×馬場別</h3>
 <div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraP2P6Body"></tbody>
+<thead><tr><th>区分</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th></tr></thead>
+<tbody id="uraSegBody"></tbody>
 </table></div>
-<p class="small" id="uraP2P6Note" style="margin-top:8px"></p>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">P3 券種配分（3連複の金額を段階縮小）</h3>
+<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">開催場×馬場別</h3>
 <div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraP2P3Body"></tbody>
+<thead><tr><th>開催場（馬場）</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th></tr></thead>
+<tbody id="uraVenueSurfBody"></tbody>
 </table></div>
-<p class="small" id="uraP2P3Note" style="margin-top:8px"></p>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">P2 軸分析（馬レベル）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">対象（頭）</th><th style="text-align:right">勝ち</th><th style="text-align:right">勝率</th><th style="text-align:right">3着内率</th><th style="text-align:right">単勝回収率</th></tr></thead>
-<tbody id="uraP2AxisBody"></tbody>
-</table></div>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">P4 血統拡張（馬レベル・sire_score 上位バンド）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">対象（頭）</th><th style="text-align:right">勝ち</th><th style="text-align:right">勝率</th><th style="text-align:right">3着内率</th><th style="text-align:right">単勝回収率</th></tr></thead>
-<tbody id="uraP2P4Body"></tbody>
-</table></div>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">P1 リスクゲート（リスク改善型の別系統判定）</h3>
-<p class="small" id="uraP2P1Note"></p>
-</div>
-<div class="sectionhead"><h2>第1次シャドウ検証（phase1）</h2><span class="small" id="uraP1Head">—</span></div>
-<div class="panel">
-<h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">P1 持ちタイム一致（不一致群の投資額を縮小）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraP1P1Body"></tbody>
-</table></div>
-<p class="small" id="uraP1P1Note" style="margin-top:8px"></p>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">P2 選定分解（軸・相手の出どころ別）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
-<tbody id="uraP1P2Body"></tbody>
-</table></div>
-<p class="small" id="uraP1P2Note" style="margin-top:8px"></p>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">P4 血統・固定閾値（馬レベル・sire_score ≧ 3.87）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>系統</th><th style="text-align:right">対象（頭）</th><th style="text-align:right">勝ち</th><th style="text-align:right">勝率</th><th style="text-align:right">3着内率</th><th style="text-align:right">単勝回収率</th></tr></thead>
-<tbody id="uraP1P4Body"></tbody>
-</table></div>
-</div>
-<div class="sectionhead"><h2>post_odds 分析（最終オッズ基準・参考）</h2><span class="small">選定には使用していない参考分析</span></div>
-<div class="panel">
-<h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">人気帯別（本番）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>区分</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">回収率</th></tr></thead>
-<tbody id="uraPoPopBody"></tbody>
-</table></div>
-<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">単勝オッズ帯別（本番）</h3>
-<div class="tablewrap"><table class="uratable" style="min-width:0">
-<thead><tr><th>区分</th><th style="text-align:right">レース</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">回収率</th></tr></thead>
-<tbody id="uraPoOddsBody"></tbody>
-</table></div>
-<p class="small" id="uraPoNote" style="margin-top:8px"></p>
+<p class="small" id="uraVenueSurfNote" style="margin-top:8px"></p>
 </div>
 </section>
 
@@ -1366,100 +1318,65 @@ function maybeRenderCharts() {
   else if (chartRetryCount < 75) { chartRetryCount++; setTimeout(maybeRenderCharts, 80); }
 }
 
-/* ===== 裏モード（shadow計測） ===== */
+/* ===== 裏モード（v35.1 シャドウ実験室） ===== */
 const URA_SYS = [
-  {key:'prod',   name:'本番',   color:'#e9c767'},
-  {key:'stake',  name:'stake_shadow',   color:'#5ee4a8'},
-  {key:'alloc',  name:'alloc_d',        color:'#6cb4ff'},
-  {key:'hybrid', name:'HYBRID_SHADOW',  color:'#ff9f68'}
+  {key:'a_prod',      name:'案A本番（Line2 本線>=4.0）', color:'#e9c767'},
+  {key:'b_cut6',      name:'案Bシャドウ（<6.0カット）',  color:'#6cb4ff'},
+  {key:'ab_combo',    name:'案A+B合体（>=4.0 & <6.0cut）', color:'#5ee4a8'},
+  {key:'l1_prod',     name:'Line1本番（単複）',          color:'#ff9f68'},
+  {key:'l1_win_13_16',name:'Line1改善（1.3-1.6単勝）',   color:'#c084fc'}
 ];
 
-function uraSettleStake(s) {
-  if (!s || !Array.isArray(s.settled_lines)) return 0;
-  return s.settled_lines.reduce((a, l) => a + (Number(l && l.stake_yen) || 0), 0);
+function uraSetHtml(id, html) { const el = $(id); if (el) el.innerHTML = html; }
+function uraSetText(id, txt) { const el = $(id); if (el) el.textContent = txt; }
+function uraYen(v) { return has(v) ? yen(v) : '—'; }
+function uraPct(v) { return has(v) ? pct(v) : '—'; }
+function uraProfitCell(p) {
+  if (!has(p)) return '<td style="text-align:right">—</td>';
+  const cls = Number(p) > 0 ? 'plus' : (Number(p) < 0 ? 'minus' : '');
+  return '<td style="text-align:right" class="' + cls + '">' + (Number(p) > 0 ? '+' : '') + yen(p) + '</td>';
 }
 
-/* 精算履歴から系統別の「日次累積損益」と「最大DD（レース順）」を作る。
-   対象は裏系統と同一条件（ゲート内＝bet_eligible の精算済みレース）。
-   stake/alloc/hybrid の累計は stats の公表値と一致することを確認済み。 */
-function uraSeries() {
-  const hist = Array.isArray(DATA && DATA.paper_betting && DATA.paper_betting.history) ? DATA.paper_betting.history : [];
-  const fields = {stake:'stake_shadow_settlement', alloc:'alloc_d_settlement', hybrid:'hybrid_shadow_settlement'};
-  const races = {prod:[], stake:[], alloc:[], hybrid:[]};
-  for (const x of hist) {
-    if (!x || x.bet_eligible !== true || !x.settlement_complete) continue;
-    races.prod.push({date:x.date, time:String(x.post_time || ''), profit:Number(x.race_profit) || 0});
-    for (const k of Object.keys(fields)) {
-      const s = x[fields[k]];
-      if (s && s.settlement_complete && uraSettleStake(s) > 0) {
-        races[k].push({date:x.date, time:String(x.post_time || ''), profit:Number(s.race_profit) || 0});
-      }
-    }
-  }
-  const out = {dates:[], daily:{}, dd:{}, total:{}};
-  const dateSet = new Set();
-  for (const k of Object.keys(races)) {
-    races[k].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)));
-    let cum = 0, peak = 0, dd = 0;
-    const perDay = new Map();
-    for (const r of races[k]) {
-      cum += r.profit;
-      if (cum > peak) peak = cum;
-      if (peak - cum > dd) dd = peak - cum;
-      perDay.set(r.date, cum);
-      dateSet.add(r.date);
-    }
-    out.daily[k] = perDay;
-    out.dd[k] = dd;
-    out.total[k] = cum;
-  }
-  out.dates = [...dateSet].sort();
-  return out;
-}
-
-function uraLineChartSvg(series) {
-  const W = 720, H = 300, PL = 64, PR = 10, PT = 12, PB = 26;
-  const dates = series.dates;
-  if (!dates.length) return '<p class="small">推移データがまだありません。</p>';
+function uraLineChartSvg(ds) {
+  const W = 720, H = 280, PL = 64, PR = 12, PT = 14, PB = 26;
+  const dates = (ds && Array.isArray(ds.dates)) ? ds.dates : [];
+  if (!dates.length) return '<p class="small">v35.1 精算データが溜まると日次累積損益グラフが表示されます。</p>';
   let lo = 0, hi = 0;
   for (const sys of URA_SYS) {
-    for (const v of series.daily[sys.key].values()) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const obj = (ds && ds[sys.key]) || {};
+    for (const d of Object.keys(obj)) {
+      const v = Number(obj[d]) || 0;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
   }
-  if (hi === lo) { hi = lo + 1; }
+  if (hi === lo) { hi = lo + 1000; }
   const pad = (hi - lo) * 0.08; hi += pad; lo -= pad;
   const xi = d => PL + (dates.length === 1 ? (W - PL - PR) / 2 : (dates.indexOf(d) / (dates.length - 1)) * (W - PL - PR));
   const y = v => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
-  let s = '<svg class="urasvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="累積損益の推移グラフ">';
-  const ticks = 4;
-  for (let i = 0; i <= ticks; i++) {
-    const v = lo + (hi - lo) * i / ticks;
+  let s = '<svg class="urasvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="v35.1 累積損益グラフ">';
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4;
     const yy = y(v);
     s += '<line x1="' + PL + '" y1="' + yy + '" x2="' + (W - PR) + '" y2="' + yy + '" stroke="rgba(255,255,255,.10)" stroke-width="1"/>';
     s += '<text x="' + (PL - 6) + '" y="' + (yy + 4) + '" fill="#9fb0c9" font-size="11" text-anchor="end">' + Math.round(v / 1000) + 'k</text>';
   }
-  s += '<line x1="' + PL + '" y1="' + y(0) + '" x2="' + (W - PR) + '" y2="' + y(0) + '" stroke="rgba(255,255,255,.4)" stroke-width="1"/>';
+  s += '<line x1="' + PL + '" y1="' + y(0) + '" x2="' + (W - PR) + '" y2="' + y(0) + '" stroke="rgba(255,255,255,.45)" stroke-width="1"/>';
   const labelDates = [...new Set([dates[0], dates[Math.floor(dates.length / 2)], dates[dates.length - 1]])];
   for (const d of labelDates) {
     s += '<text x="' + xi(d) + '" y="' + (H - 6) + '" fill="#9fb0c9" font-size="11" text-anchor="middle">' + esc(String(d).slice(5).replace('-', '/')) + '</text>';
   }
   for (const sys of URA_SYS) {
-    const perDay = series.daily[sys.key];
-    if (!perDay.size) continue;
-    const days = [...perDay.keys()].sort();
-    let pts = days.map(d => xi(d).toFixed(1) + ',' + y(perDay.get(d)).toFixed(1));
-    const firstDay = days[0];
-    if (dates.indexOf(firstDay) > 0) {
-      const prev = dates[dates.indexOf(firstDay) - 1];
-      pts = [xi(prev).toFixed(1) + ',' + y(0).toFixed(1)].concat(pts);
-    } else {
-      pts = [xi(firstDay).toFixed(1) + ',' + y(0).toFixed(1)].concat(pts);
-    }
-    if (pts.length === 1 || days.length === 1) {
-      s += '<circle cx="' + xi(days[days.length - 1]) + '" cy="' + y(perDay.get(days[days.length - 1])) + '" r="4.5" fill="' + sys.color + '"/>';
-    }
+    const obj = (ds && ds[sys.key]) || {};
+    const days = Object.keys(obj).sort();
+    if (!days.length) continue;
+    let pts = days.map(d => xi(d).toFixed(1) + ',' + y(Number(obj[d]) || 0).toFixed(1));
+    const idx0 = dates.indexOf(days[0]);
+    const startX = idx0 > 0 ? xi(dates[idx0 - 1]) : xi(days[0]);
+    pts = [startX.toFixed(1) + ',' + y(0).toFixed(1)].concat(pts);
     s += '<polyline fill="none" stroke="' + sys.color + '" stroke-width="2.2" stroke-linejoin="round" points="' + pts.join(' ') + '"/>';
     const lastD = days[days.length - 1];
-    s += '<circle cx="' + xi(lastD) + '" cy="' + y(perDay.get(lastD)) + '" r="3.2" fill="' + sys.color + '"/>';
+    s += '<circle cx="' + xi(lastD) + '" cy="' + y(Number(obj[lastD]) || 0) + '" r="3.6" fill="' + sys.color + '"/>';
   }
   s += '</svg>';
   return s;
@@ -1468,303 +1385,155 @@ function uraLineChartSvg(series) {
 function renderUra() {
   const body = $('uraBody');
   if (!body) return;
-  const pb = (DATA && DATA.paper_betting) || {};
-  const st = pb.stats || {};
-  const series = uraSeries();
-  $('uraUpdated').textContent = '更新 ' + (DATA.generated_at || '時刻不明');
-  const verM = String((DATA && DATA.engine_version) || '').match(/(\d+\.\d+)/);
-  const prodName = '本番（' + (verM ? verM[1] : '—') + '）';
-  URA_SYS[0].name = prodName;
+  uraSetText('uraUpdated', '更新 ' + ((DATA && DATA.generated_at) || '時刻不明'));
+  const lab = (DATA && DATA.v35_shadow_lab) || {};
+  const tw = (DATA && DATA.three_way_comparison) || {};
+  const per = lab.period || {};
+  uraSetText('uraL2Period', per.from ? (per.from + ' 〜 ' + per.to + '（前方計測）') : '前方計測待機中（開始 ' + (lab.start_date || '2026-12-31') + '）');
 
-  const ss = st.stake_shadow || {};
-  const ad = (st.alloc_d || {}).main || {};
-  const adOut = (st.alloc_d || {}).gate_out || {};
-  const hy = ((st.hybrid_selection || {}).main || {}).hybrid || {};
-  const hyBand = ((st.hybrid_selection || {}).main || {}).by_runner_band || {};
-  const hyFeat = ((st.hybrid_shadow || {}).main || {});
-
-  const rows = [
-    {name:prodName, color:'#e9c767', races:st.all_bet_settled_races, stake:st.all_bet_stake_yen, ret:st.all_bet_return_yen,
-     profit:(has(st.all_bet_return_yen) && has(st.all_bet_stake_yen)) ? st.all_bet_return_yen - st.all_bet_stake_yen : null,
-     roi:st.all_bet_roi_pct, dd:series.dd.prod, ddNote:'※'},
-    {name:'stake_shadow（配分）', color:'#5ee4a8', races:ss.races, stake:ss.shadow_stake_yen, ret:ss.shadow_return_yen,
-     profit:ss.shadow_profit_yen, roi:ss.shadow_roi_pct, dd:ss.shadow_max_dd_yen, ddNote:''},
-    {name:'alloc_d（配分）', color:'#6cb4ff', races:ad.races, stake:ad.shadow_stake_yen, ret:ad.shadow_return_yen,
-     profit:ad.shadow_profit_yen, roi:ad.shadow_roi_pct, dd:series.dd.alloc, ddNote:''},
-    {name:'HYBRID_SHADOW', color:'#ff9f68', races:hy.races, stake:hy.stake_yen, ret:hy.return_yen,
-     profit:hy.profit_yen, roi:hy.roi_pct, dd:hy.max_dd_yen, ddNote:''}
+  /* ① Line2 トリガミ対策 4系統＋見送り分 */
+  const l2 = lab.line2_trigami_matrix || {};
+  const l2Specs = [
+    {label:'案A（本番: 本線推定>=4.0倍・6点）', color:'#e9c767', m:l2.a_prod || {}},
+    {label:'案B（シャドウ: <6.0倍カット・全L2候補）', color:'#6cb4ff', m:l2.b_cut6 || {}},
+    {label:'案A+B合体（本線>=4.0 & <6.0倍カット）', color:'#5ee4a8', m:l2.ab_combo || {}},
+    {label:'案B強化（<7.5倍カット・トリガミ0%狙い）', color:'#38bdf8', m:l2.b_cut75 || {}},
+    {label:'参考: 案A見送りレースでの案B成績', color:'#94a3b8', m:l2.b_on_a_skipped || {}}
   ];
-  body.innerHTML = rows.map(r => {
-    const pcls = Number(r.profit) > 0 ? 'plus' : (Number(r.profit) < 0 ? 'minus' : '');
-    return '<tr><td class="sysname"><span class="chip" style="display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:' + r.color + '"></span>' + esc(r.name) + '</td>' +
-      '<td style="text-align:right">' + num(r.races) + '</td>' +
-      '<td style="text-align:right">' + yen(r.stake) + '</td>' +
-      '<td style="text-align:right">' + yen(r.ret) + '</td>' +
-      '<td style="text-align:right" class="' + pcls + '">' + (has(r.profit) ? (Number(r.profit) > 0 ? '+' : '') + yen(r.profit) : '—') + '</td>' +
-      '<td style="text-align:right">' + pct(r.roi) + '</td>' +
-      '<td style="text-align:right">' + yen(r.dd) + (r.ddNote || '') + '</td></tr>';
+  body.innerHTML = l2Specs.map(x => {
+    const m = x.m || {};
+    return '<tr><td class="sysname"><span class="chip" style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:' + x.color + '"></span>' + esc(x.label) + '</td>' +
+      '<td style="text-align:right">' + num(m.races || 0) + '</td>' +
+      '<td style="text-align:right">' + uraPct(m.hit_pct) + '</td>' +
+      '<td style="text-align:right">' + uraPct(m.trigami_pct) + '</td>' +
+      '<td style="text-align:right">' + uraYen(m.stake_yen) + '</td>' +
+      '<td style="text-align:right">' + uraYen(m.return_yen) + '</td>' +
+      uraProfitCell(m.profit_yen) +
+      '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
+      '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td>' +
+      '<td style="text-align:right">' + (m.races ? num(m.max_lose_streak) : '—') + '</td></tr>';
   }).join('');
-  $('uraTableNote').textContent = '※本番の最大DDは、裏系統と同一条件（ゲート内の精算済みレース）の履歴から算出。その他の数値は集計（stats）の公表値。alloc_d の最大DDは履歴の累積曲線から算出（算出方法は公表値のある系統で一致を確認済み）。' +
-    (has(adOut.roi_pct) ? ' 参考：alloc_d のゲート外は ' + num(adOut.races) + 'レース・回収率 ' + pct(adOut.shadow_roi_pct) + '。' : '') +
-    ' HYBRID_SHADOW は帯広（ばんえい）を含みません（評価可能な馬が3頭未満のため買い目が生成されない仕様で、集計の対象外です）。';
-
-  /* 回収率バー */
-  const maxRoi = Math.max(160, ...rows.map(r => Number(r.roi) || 0));
-  $('uraRoiChart').innerHTML = rows.map(r => {
-    const v = Number(r.roi) || 0;
+  const maxRoi = Math.max(140, ...l2Specs.slice(0, 4).map(x => Number((x.m || {}).roi_pct) || 0));
+  uraSetHtml('uraRoiChart', l2Specs.slice(0, 4).map(x => {
+    const v = Number((x.m || {}).roi_pct) || 0;
     const w = Math.max(0, Math.min(100, v / maxRoi * 100));
     const line = (100 / maxRoi * 100).toFixed(1);
-    return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>' + esc(r.name) + '</span><b>' + pct(r.roi) + '</b></div>' +
-      '<div class="urabar" style="position:relative"><div style="width:' + w.toFixed(1) + '%;background:' + r.color + '"></div>' +
+    return '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>' + esc(x.label) + '</span><b>' + uraPct((x.m || {}).roi_pct) + '</b></div>' +
+      '<div class="urabar" style="position:relative"><div style="width:' + w.toFixed(1) + '%;background:' + x.color + '"></div>' +
       '<span style="position:absolute;top:-2px;bottom:-2px;left:' + line + '%;width:2px;background:#fff;opacity:.75"></span></div></div>';
-  }).join('');
+  }).join(''));
+  uraSetText('uraTableNote', '過去厳格OOS基準（2026/12/09〜12/31）: 案A 69R 的中43.5%・回収率102.3%・MaxDD -9,460円 ／ 案B(<6.0) 114R 的中36.8%・回収率106.4%・トリガミ4.8% ／ 案B(<7.5) 114R トリガミ0%・回収率109.4%。');
 
-  /* HYBRID 進捗 */
-  const target = 200;
-  const cur = Number(hy.races) || 0;
-  const pw = Math.max(0, Math.min(100, cur / target * 100));
-  const band = hyBand['9-12頭'] || {};
-  $('uraHybrid').innerHTML =
-    '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span>比較可能標本（精算済み）</span><b>' + num(cur) + ' / ' + target + '件（' + pw.toFixed(1) + '%）</b></div>' +
-    '<div class="urabar"><div style="width:' + pw.toFixed(1) + '%;background:#ff9f68"></div></div>' +
-    '<p class="small" style="margin-top:8px">HYBRID_SHADOW は時計の絶対指数＋血統スコア＋クラス評価で選定する計測専用系統（34.22から計測開始）。' +
-    (has(hy.hit_rate_pct) ? ' 現在の的中率 ' + pct(hy.hit_rate_pct) + '（' + num(hy.hit_races) + '/' + num(hy.races) + '）。' : '') +
-    (has(band.roi_pct) ? ' 頭数帯 9-12頭の回収率 ' + pct(band.roi_pct) + '（' + num(band.races) + 'レース）。' : '') +
-    (has(hyFeat.races_with_features) ? ' 特徴量つき精算済みレースは ' + num(hyFeat.races_with_features) + '件。' : '') +
-    ' 昇格の判定は11月下旬に、標本200件を目安として行う。</p>';
+  /* ② 日次累積損益グラフ */
+  const ds = lab.daily_series || {};
+  uraSetHtml('uraLineChart', uraLineChartSvg(ds));
+  uraSetHtml('uraLegend', URA_SYS.map(sys => {
+    const obj = (ds && ds[sys.key]) || {};
+    const days = Object.keys(obj).sort();
+    const lastV = days.length ? Number(obj[days[days.length - 1]]) : null;
+    const valTxt = has(lastV) ? ((lastV > 0 ? '+' : '') + yen(lastV)) : '待機中';
+    return '<span><span class="chip" style="background:' + sys.color + '"></span>' + esc(sys.name) + ' ' + valTxt + '</span>';
+  }).join(''));
+  uraSetText('uraNote', '各系統の精算完了レースから日次累積損益をプロット。ゼロ線より上がプラス収支。');
 
-  /* 累積損益グラフ */
-  $('uraLineChart').innerHTML = uraLineChartSvg(series);
-  $('uraLegend').innerHTML = URA_SYS.map(sys =>
-    '<span><span class="chip" style="background:' + sys.color + '"></span>' + esc(sys.name) + ' ' + (series.total[sys.key] > 0 ? '+' : '') + yen(series.total[sys.key]) + '</span>'
-  ).join('');
-  $('uraNote').textContent = '推移は精算履歴から日次集計（ゲート内の精算済みレースが対象）。本番の線は裏系統と同一条件での実績で、上の累計表（全券種集計）とは対象範囲が異なります。HYBRID_SHADOW は 2026-11-17 に計測を開始し、推移は ' + (series.daily.hybrid ? series.daily.hybrid.size : 0) + '日分あります。';
-  renderUraExtra(st);
-}
-
-/* ===== 裏モード追加表示（その他系統・phase1/2/3・post_odds） =====
-   数値はすべて集計（stats）の公表値をそのまま表示する（表示側で再計算しない）。 */
-function uraYen(v) { return has(v) ? yen(v) : '—'; }
-
-function uraStdRow(name, m) {
-  if (!m || !has(m.races)) return '';
-  const profit = has(m.profit_yen) ? m.profit_yen
-    : (has(m.return_yen) && has(m.stake_yen) ? Number(m.return_yen) - Number(m.stake_yen) : null);
-  const pcls = Number(profit) > 0 ? 'plus' : (Number(profit) < 0 ? 'minus' : '');
-  return '<tr><td class="sysname">' + esc(name) + '</td>' +
-    '<td style="text-align:right">' + num(m.races) + '</td>' +
+  /* ③ Line1 改善シャドウ */
+  const l1 = lab.line1_shadow_matrix || {};
+  const l1Rows = [
+    ['Line1 現行本番（1.1〜1.6倍 単勝500＋複勝300）', l1.l1_prod_win_place || {}],
+    ['シャドウ1: 単勝のみ（1.1〜1.6倍・500円）', l1.l1_win_only || {}],
+    ['シャドウ2: 1.3〜1.6倍 単勝のみ（1.1〜1.2倍除外）', l1.l1_win_13_16 || {}]
+  ];
+  uraSetHtml('uraL1Body', l1Rows.map(([name, m]) =>
+    '<tr><td class="sysname">' + esc(name) + '</td>' +
+    '<td style="text-align:right">' + num(m.races || 0) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.hit_pct) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.trigami_pct) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.thin_pct) + '</td>' +
     '<td style="text-align:right">' + uraYen(m.stake_yen) + '</td>' +
     '<td style="text-align:right">' + uraYen(m.return_yen) + '</td>' +
-    '<td style="text-align:right" class="' + pcls + '">' + (has(profit) ? (Number(profit) > 0 ? '+' : '') + yen(profit) : '—') + '</td>' +
-    '<td style="text-align:right">' + pct(m.roi_pct) + '</td>' +
-    '<td style="text-align:right">' + uraYen(m.max_dd_yen) + '</td></tr>';
-}
+    uraProfitCell(m.profit_yen) +
+    '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
+    '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
+  ).join(''));
+  uraSetText('uraL1Note', '強本命1.1〜1.6倍で「複勝のトリガミ」と「1.1〜1.2倍の超薄利」を切るべきか同一レースで検証。');
 
-function uraHorseRow(name, h) {
-  if (!h || !has(h.horses)) return '';
-  return '<tr><td class="sysname">' + esc(name) + '</td>' +
-    '<td style="text-align:right">' + num(h.horses) + '</td>' +
-    '<td style="text-align:right">' + (has(h.wins) ? num(h.wins) : '—') + '</td>' +
-    '<td style="text-align:right">' + pct(h.win_rate_pct) + '</td>' +
-    '<td style="text-align:right">' + pct(h.top3_rate_pct) + '</td>' +
-    '<td style="text-align:right">' + pct(h.win_roi_pct) + '</td></tr>';
-}
+  /* ④ 3系統リアル対決 & 純粋ML不一致シャドウ */
+  const twRows = [
+    ['オッズ通り（市場1番人気軸）', tw.market_only || {}],
+    ['馬玄純粋（オッズ・人気100%無視ML）', tw.v35_pure || {}],
+    ['馬玄v35統合（市場×残差ML）', tw.v35_hybrid || {}]
+  ];
+  uraSetHtml('ura3WayBody', twRows.map(([name, m]) =>
+    '<tr><td class="sysname">' + esc(name) + '</td>' +
+    '<td style="text-align:right">' + num(m.races || 0) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.top1_win_pct) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.top1_top3_pct) + '</td>' +
+    '<td style="text-align:right"><b>' + uraPct(m.win_roi_pct) + '</b></td>' +
+    '<td style="text-align:right">' + uraPct(m.trio6_hit_pct) + '</td>' +
+    '<td style="text-align:right"><b>' + uraPct(m.trio6_roi_pct) + '</b></td></tr>'
+  ).join(''));
+  const h2h = tw.head_to_head_disagree || {};
+  const pv = tw.pure_value_picks || {};
+  uraSetText('ura3WayNote',
+    (h2h.races ? '見解ズレ直接対決（' + num(h2h.races) + 'R）: オッズ1位 単勝ROI ' + uraPct(h2h.market_win_roi_pct) + ' vs 馬玄純粋1位 単勝ROI ' + uraPct(h2h.pure_win_roi_pct) + '。' : '前方確定レースが溜まると3系統比較が自動更新されます。') +
+    (pv.picks ? ' 純粋穴ピック（' + num(pv.picks) + '頭）: 勝率 ' + uraPct(pv.win_pct) + '・3着内率 ' + uraPct(pv.top3_pct) + '・単勝ROI ' + uraPct(pv.win_roi_pct) + '。' : ''));
 
-function uraPoRow(name, m) {
-  if (!m || !has(m.races)) return '';
-  return '<tr><td class="sysname">' + esc(name) + '</td>' +
-    '<td style="text-align:right">' + num(m.races) + '</td>' +
+  const pd = lab.pure_disagree_shadow || {};
+  const pdRows = [
+    ['不一致レースのみ（オッズ1位 ≠ 馬玄純粋1位）', pd.disagree_l2 || {}],
+    ['一致レースのみ（オッズ1位 ＝ 馬玄純粋1位）', pd.agree_l2 || {}]
+  ];
+  uraSetHtml('uraDisagreeBody', pdRows.map(([name, m]) =>
+    '<tr><td class="sysname">' + esc(name) + '</td>' +
+    '<td style="text-align:right">' + num(m.races || 0) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.hit_pct) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.trigami_pct) + '</td>' +
     '<td style="text-align:right">' + uraYen(m.stake_yen) + '</td>' +
     '<td style="text-align:right">' + uraYen(m.return_yen) + '</td>' +
-    '<td style="text-align:right">' + pct(m.roi_pct) + '</td></tr>';
-}
+    uraProfitCell(m.profit_yen) +
+    '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
+    '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
+  ).join(''));
+  uraSetText('uraDisagreeNote', '過去OOS参考（過去走カバー50%以上のL2）: 不一致 98.0%（学習109.2%） vs 一致 58.2%（過剰人気トリガミ）。');
 
-function uraSetHtml(id, html) { const el = $(id); if (el) el.innerHTML = html; }
-function uraSetText(id, txt) { const el = $(id); if (el) el.textContent = txt; }
+  /* ⑤ CLV & スチーム監視 */
+  const clv = lab.clv_steam_monitor || {};
+  const ax = clv.boosted_axis || {};
+  const stH = clv.steam_horses_drop15pct || {};
+  const drH = clv.drift_horses_rise20pct || {};
+  uraSetHtml('uraClvBody', [
+    '<tr><td class="sysname">v35ブースト軸（>=1.02）のCLV</td>' +
+      '<td style="text-align:right">' + num(ax.races || 0) + 'R</td>' +
+      '<td style="text-align:right">' + (has(ax.avg_clv_pct) ? ((ax.avg_clv_pct > 0 ? '+' : '') + ax.avg_clv_pct.toFixed(2) + '%') : '—') + '</td>' +
+      '<td style="text-align:right">' + uraPct(ax.shortened_pct) + '（勝率 ' + uraPct(ax.win_pct) + '）</td>' +
+      '<td style="text-align:right"><b>' + uraPct(ax.win_roi_pct) + '</b></td></tr>',
+    '<tr><td class="sysname">スチーム馬（締切で15%以上オッズ下落）</td>' +
+      '<td style="text-align:right">' + num(stH.horses || 0) + '頭</td>' +
+      '<td style="text-align:right">3着内 ' + uraPct(stH.top3_pct) + '</td>' +
+      '<td style="text-align:right">勝率 ' + uraPct(stH.win_pct) + '</td>' +
+      '<td style="text-align:right"><b>' + uraPct(stH.win_roi_pct) + '</b></td></tr>',
+    '<tr><td class="sysname">ドリフト馬（締切で20%以上オッズ上昇）</td>' +
+      '<td style="text-align:right">' + num(drH.horses || 0) + '頭</td>' +
+      '<td style="text-align:right">3着内 ' + uraPct(drH.top3_pct) + '</td>' +
+      '<td style="text-align:right">勝率 ' + uraPct(drH.win_pct) + '</td>' +
+      '<td style="text-align:right"><b>' + uraPct(drH.win_roi_pct) + '</b></td></tr>'
+  ].join(''));
+  uraSetText('uraClvNote', 'CLV（Closing Line Value）がプラス＝予想時点より締切オッズが下がった（市場より先に強い馬を掴めた）証拠。複数スナップショットでオッズ変動があったレースのみ対象。');
 
-function renderUraExtra(st) {
-  st = st || {};
-
-  /* --- その他のシャドウ系統 --- */
-  const extra = [];
-  extra.push(uraStdRow('alloc_c（配分）', st.alloc_c || {}));
-  extra.push(uraStdRow('ゲート外 shadow（見送り分）', st.shadow || {}));
-  extra.push(uraStdRow('HYBRID_SHADOW（ゲート外）', ((st.hybrid_selection || {}).gate_out || {}).hybrid || {}));
-  const tt = st.trio_trim_jra_large || {};
-  if (tt.main) {
-    extra.push(uraStdRow('trio_trim（中央13頭以上）現行', tt.main.as_is));
-    extra.push(uraStdRow('trio_trim 3連複オフ', tt.main.trio_off));
-    extra.push(uraStdRow('trio_trim 3連複半額', tt.main.trio_half));
-  }
-  const kp = st.kind_pattern_shadow || {};
-  for (const cat of Object.keys(kp)) {
-    const e = kp[cat] || {};
-    for (const side of ['main', 'gate_out']) {
-      const v = e[side];
-      if (v && has(v.shadow_stake_yen)) {
-        extra.push(uraStdRow('kind_pattern ' + cat + (side === 'main' ? '（ゲート内）' : '（ゲート外）'),
-          {races: v.races, stake_yen: v.shadow_stake_yen, return_yen: v.shadow_return_yen, roi_pct: v.shadow_roi_pct}));
-      }
-    }
-  }
-  uraSetHtml('uraExtraBody', extra.filter(Boolean).join(''));
-  const br = (st.shadow || {}).by_reason || {};
-  const brTxt = Object.keys(br).map(k => k + ' ' + num(br[k].races) + 'レース・回収率 ' + pct(br[k].roi_pct)).join('／');
-  uraSetText('uraExtraNote',
-    'alloc_c はパターンBと同一レース・同一買い目の配分違いを測る shadow 計測（' + esc((st.alloc_c || {}).start_date || '2026-11-03') + '開始）。' +
-    (brTxt ? ' ゲート外 shadow の内訳：' + brTxt + '。' : '') +
-    ' kind_pattern は開催・頭数区分ごとに買い目構成を変えた shadow 計測。最大DDは公表値がある系統のみ表示しています。');
-
-  /* --- 候補プール拡張（pool_shadow） --- */
-  const pool = st.pool_shadow || {};
-  const poolRows = [
-    uraStdRow('現行プール', pool.current),
-    uraStdRow('案C 保険枠（追加）', pool.plan_c_add),
-    uraStdRow('案C 保険枠（固定額）', pool.plan_c_fixed),
-    uraStdRow('案A6 最終6位まで（追加）', pool.plan_a6_add),
-    uraStdRow('案A6 最終6位まで（固定額）', pool.plan_a6_fixed)
-  ];
-  uraSetHtml('uraPoolBody', poolRows.filter(Boolean).join(''));
-  uraSetText('uraPoolNote', has(pool.start_date)
-    ? '候補プールを広げた場合の仮想成績を、本精算の同一レースで測る shadow 計測（' + pool.start_date + '開始）。本番の選定・買い目・配分には使用していません。'
-    : '');
-
-  /* --- 第3次シャドウ検証（phase3） --- */
-  const p3 = st.phase3_experiments || {};
-  const p3e = p3.experiments || {};
-  uraSetText('uraP3Head', has(p3.forward_start_date) ? '前方計測 ' + p3.forward_start_date + '開始・遡及と分けて表示' : '遡及と前方を分けて表示');
-  const ax = p3e.AXIS_SURVIVAL_V1 || {};
-  const axGroups = [['A_all', 'A（全レース）'], ['B_ge70', 'B（推定確率70%以上）'], ['ref_ge60', '参考（60%以上）'], ['ref_ge80', '参考（80%以上）']];
-  const axRows = [];
-  for (const [tag, seg] of [['前方', ax.forward || {}], ['遡及', ax.retro || {}]]) {
-    for (const [gk, gl] of axGroups) axRows.push(uraStdRow(tag + ' ' + gl, (seg.groups || {})[gk]));
-  }
-  uraSetHtml('uraP3AxisBody', axRows.filter(Boolean).join(''));
-  const axEv = ax.evaluation_forward || {};
-  uraSetText('uraP3AxisNote',
-    '本番1位（軸）が3着内に入る確率を、レース前情報だけから凍結したロジスティック回帰で推定する計測。Brierスコア 前方 ' +
-    (has((ax.forward || {}).brier) ? Number(ax.forward.brier).toFixed(4) : '—') + '／遡及 ' +
-    (has((ax.retro || {}).brier) ? Number(ax.retro.brier).toFixed(4) : '—') + '。' +
-    (axEv.verdict ? ' 評価：' + axEv.verdict : ''));
-  const cv = p3e.CENTRAL_VALIDATION_V1 || {};
-  const cvRows = [];
-  for (const cat of Object.keys(cv.retro || {})) {
-    cvRows.push(uraStdRow('前方 ' + cat, ((cv.forward || {})[cat] || {}).agg));
-    cvRows.push(uraStdRow('遡及 ' + cat, ((cv.retro || {})[cat] || {}).agg));
-  }
-  uraSetHtml('uraP3CentralBody', cvRows.filter(Boolean).join(''));
-  const ce = p3e.COMBINATION_ENGINE_V1 || {};
-  const ceRows = [
-    uraStdRow('前方 現行', (ce.stage2_forward || {}).current),
-    uraStdRow('前方 再配分', (ce.stage2_forward || {}).realloc),
-    uraStdRow('遡及 現行', (ce.stage2_retro_reference || {}).current),
-    uraStdRow('遡及 再配分', (ce.stage2_retro_reference || {}).realloc)
-  ];
-  uraSetHtml('uraP3CombBody', ceRows.filter(Boolean).join(''));
-  const s1 = ce.stage1_retro_classification || {};
-  const s1c = s1.categories || {};
-  const ceEv = ce.stage2_evaluation_forward || {};
-  uraSetText('uraP3CombNote',
-    '第1段（遡及 ' + num(s1.races) + 'レース：軸3着内・入線3頭が全て top5 内なのに払戻ゼロだったレースの原因分類）は、再生成ドリフト ' +
-    num((s1c.regeneration_drift || {}).races) + '件／候補生成段階で欠落 ' + num((s1c.candidate_generation_missing || {}).races) +
-    '件／買い目選択段階で除外 ' + num((s1c.selection_excluded || {}).races) + '件。' +
-    (ceEv.verdict ? ' 第2段の評価：' + ceEv.verdict : ''));
-
-  /* --- 第2次シャドウ検証（phase2） --- */
-  const p2 = st.phase2_experiments || {};
-  const p2e = p2.experiments || {};
-  uraSetText('uraP2Head', has(p2.forward_start_date) ? '前方計測 ' + p2.forward_start_date + '開始・遡及と分けて表示' : '遡及と前方を分けて表示');
-  const p6 = p2e.P6_post_odds_gate || {};
-  const p6Rows = [];
-  for (const [tag, seg] of [['前方', p6.forward || {}], ['遡及', p6.retro_reference || {}]]) {
-    for (const vk of ['P6-0', 'P6-25', 'P6-50']) p6Rows.push(uraStdRow(tag + ' ' + vk, (seg.variants || {})[vk]));
-  }
-  uraSetHtml('uraP2P6Body', p6Rows.filter(Boolean).join(''));
-  const p6Ev = p6.evaluation_forward || {};
-  uraSetText('uraP2P6Note',
-    '軸（本番1位）の人気を購入判断時点のオッズから復元し、人気帯で投資額を段階的に絞る購入判断シャドウ（予測とは分離）。P6-0 は全額、P6-25／P6-50 は段階縮小。' +
-    (p6Ev.verdict ? ' 評価：' + p6Ev.verdict : ''));
-  const p3a = p2e.P3_ticket_allocation || {};
-  const p3aRows = [];
-  for (const [tag, seg] of [['前方', p3a.forward || {}], ['遡及', p3a.retro_reference || {}]]) {
-    for (const vk of ['A', 'B', 'C']) p3aRows.push(uraStdRow(tag + ' ' + vk, (seg.variants || {})[vk]));
-  }
-  uraSetHtml('uraP2P3Body', p3aRows.filter(Boolean).join(''));
-  const p3aEv = p3a.evaluation_forward || {};
-  uraSetText('uraP2P3Note',
-    '買い目の組み合わせは不変で、3連複ラインの金額だけを A=現行／B=現行×50/75／C=現行×25/75 に段階縮小し、削減分を馬連・ワイドへ回す配分シャドウ。' +
-    (p3aEv.verdict ? ' 評価：' + p3aEv.verdict : ''));
-  const axa = p2e.P2_axis_analysis || {};
-  uraSetHtml('uraP2AxisBody', [
-    uraHorseRow('前方 本番軸', (axa.forward || {}).production_axis),
-    uraHorseRow('前方 hybrid軸', (axa.forward || {}).hybrid_axis),
-    uraHorseRow('遡及 本番軸', (axa.retro || {}).production_axis),
-    uraHorseRow('遡及 hybrid軸', (axa.retro || {}).hybrid_axis)
-  ].filter(Boolean).join(''));
-  const p4x = p2e.P4_sire_extended || {};
-  uraSetHtml('uraP2P4Body', [
-    uraHorseRow('前方 上位バンド', (p4x.forward || {}).upper),
-    uraHorseRow('前方 非上位バンド', (p4x.forward || {}).non_upper),
-    uraHorseRow('遡及 上位バンド', (p4x.retro_insample_reference || {}).upper),
-    uraHorseRow('遡及 非上位バンド', (p4x.retro_insample_reference || {}).non_upper)
-  ].filter(Boolean).join(''));
-  const p1r = (p2e.P1_risk_gate || {}).forward || {};
-  const p1rT0 = p1r.T0_reference || {};
-  const p1rV = p1r.variants || {};
-  const p1rTxt = (k, label) => {
-    const v = p1rV[k] || {};
-    return has(v.max_dd_yen)
-      ? ' ' + label + '：回収率差 ' + (Number(v.roi_diff_pt_vs_T0) > 0 ? '+' : '') + Number(v.roi_diff_pt_vs_T0).toFixed(1) + 'pt・最大DD ' + yen(v.max_dd_yen) + '（T0比 ' + Number(v.dd_improvement_pct_vs_T0).toFixed(1) + '%改善）。'
-      : '';
-  };
-  uraSetText('uraP2P1Note',
-    '第1次 P1（T0/T1/T2）の前方集計を、収益改善型とは別のリスク改善型ゲートで判定する計測。前方 ' + num(p1r.sample_races_forward) + 'レース・' + num(p1r.measurement_days_forward) + '日間。T0（本番そのもの）の最大DD は ' + yen(p1rT0.max_dd_yen) + '。' +
-    p1rTxt('T1', 'T1（不一致群×0.75）') + p1rTxt('T2', 'T2（不一致群×0.50）'));
-
-  /* --- 第1次シャドウ検証（phase1） --- */
-  const p1 = st.phase1_experiments || {};
-  const p1e = p1.experiments || {};
-  uraSetText('uraP1Head', has(p1.forward_start_date) ? '前方計測 ' + p1.forward_start_date + '開始・遡及と分けて表示' : '遡及と前方を分けて表示');
-  const t1 = p1e.P1_time_agreement || {};
-  const t1Rows = [];
-  for (const [tag, seg] of [['前方', t1.forward || {}], ['遡及', t1.retro || {}]]) {
-    for (const vk of ['T0', 'T1', 'T2']) t1Rows.push(uraStdRow(tag + ' ' + vk, (seg.patterns || {})[vk]));
-  }
-  uraSetHtml('uraP1P1Body', t1Rows.filter(Boolean).join(''));
-  const t1g = (t1.forward || {}).groups || {};
-  const t1Ev = t1.evaluation_forward || {};
-  uraSetText('uraP1P1Note',
-    '一致＝持ちタイム最速馬が本番1位と同一。不一致群のみ投資額を T1=×0.75／T2=×0.50 に縮小（T0 は本番そのもの）。' +
-    (t1g.agree ? ' 前方：一致群 ' + num(t1g.agree.races) + 'レース・回収率 ' + pct(t1g.agree.roi_pct) + '／不一致群 ' + num((t1g.disagree || {}).races) + 'レース・回収率 ' + pct((t1g.disagree || {}).roi_pct) + '。' : '') +
-    (t1Ev.verdict ? ' 評価：' + t1Ev.verdict : ''));
-  const t2 = p1e.P2_selection_decomposition || {};
-  const t2pats = (t2.tickets_paired_forward || {}).patterns || {};
-  uraSetHtml('uraP1P2Body', [
-    uraStdRow('前方 A（本番軸＋本番相手）', t2pats.A),
-    uraStdRow('前方 B（本番軸＋hybrid相手）', t2pats.B),
-    uraStdRow('前方 C（hybrid軸＋本番相手）', t2pats.C),
-    uraStdRow('前方 D（hybrid軸＋hybrid相手）', t2pats.D)
-  ].filter(Boolean).join(''));
-  const t2h = (t2.horse_level || {}).forward || {};
-  const t2Ev = t2.evaluation_forward || {};
-  uraSetText('uraP1P2Note',
-    '買い目構造・総額を統一したペア比較（前方 ' + num((t2.tickets_paired_forward || {}).paired_races) + 'レース）。' +
-    (t2h.axis ? ' 馬レベル前方：本番軸の勝率 ' + pct(((t2h.axis || {}).production || {}).win_rate_pct) + '／hybrid軸の勝率 ' + pct(((t2h.axis || {}).hybrid || {}).win_rate_pct) + '。' : '') +
-    (t2Ev.verdict ? ' 評価：' + t2Ev.verdict : ''));
-  const t4 = p1e.P4_sire_fixed_threshold || {};
-  uraSetHtml('uraP1P4Body', [
-    uraHorseRow('前方 上位バンド', t4.forward),
-    uraHorseRow('遡及参考 上位バンド', t4.retro_insample_reference)
-  ].filter(Boolean).join(''));
-
-  /* --- post_odds 分析 --- */
-  const po = st.post_odds || {};
-  uraSetHtml('uraPoPopBody', Object.keys(po.by_popularity || {}).map(k => uraPoRow(k, (po.by_popularity[k] || {}).main)).filter(Boolean).join(''));
-  uraSetHtml('uraPoOddsBody', Object.keys(po.by_win_odds || {}).map(k => uraPoRow((k.endsWith('以上') || k === 'なし') ? k : k + '倍', (po.by_win_odds[k] || {}).main)).filter(Boolean).join(''));
-  const md = (po.market_divergence || {}).main || {};
-  uraSetText('uraPoNote',
-    (po.note || '') +
-    (has(md.races) ? ' 市場との乖離（' + ((po.market_divergence || {}).definition || '') + '）に該当する本番レースは ' + num(md.races) + 'レース・回収率 ' + pct(md.roi_pct) + '。' : ''));
+  /* ⑥ 開催場×馬場別 v35本番成績 */
+  const vs = lab.venue_surface_matrix || {};
+  const fmtVsRows = arr => (arr && arr.length) ? arr.map(r =>
+    '<tr><td class="sysname">' + esc(r.label) + '</td>' +
+    '<td style="text-align:right">' + num(r.races) + '</td>' +
+    '<td style="text-align:right">' + uraPct(r.hit_pct) + '</td>' +
+    '<td style="text-align:right">' + uraYen(r.stake_yen) + '</td>' +
+    '<td style="text-align:right">' + uraYen(r.return_yen) + '</td>' +
+    uraProfitCell(r.profit_yen) +
+    '<td style="text-align:right"><b>' + uraPct(r.roi_pct) + '</b></td></tr>'
+  ).join('') : '<tr><td colspan="7" class="small" style="text-align:center;color:var(--muted)">v35.1 本番精算データ待ち</td></tr>';
+  uraSetHtml('uraSegBody', fmtVsRows(vs.by_segment));
+  uraSetHtml('uraVenueSurfBody', fmtVsRows(vs.by_venue_surface));
+  uraSetText('uraVenueSurfNote', 'v35.1（Line1＋Line2案A）の精算済みレースを開催場×馬場別に自動集計。回収率が極端に低い開催場が出た際の除外判断に使用。');
 }
 
 /* ===== レース検索 ===== */

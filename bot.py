@@ -5147,53 +5147,13 @@ def fetch_and_settle_result(race, source):
             # calculate_stats が別枠集計する）
             race["occult_settlement"] = settle_occult_trifecta(
                 race.get("occult_trifecta") or [], finishes, payouts)
-            # v34.13: 3連単チャレンジ枠も同じ払戻表でパターン別に精算する
-            # （結果は trifecta_challenge_settlement として保存され、
-            # calculate_stats が夢枠・オカルトとは別に集計する）
-            race["trifecta_challenge_settlement"] = settle_trifecta_challenge(
-                race.get("trifecta_challenge") or {}, finishes, payouts)
-            # v34.17: 種別専用買い方 shadow も本体と同じ精算経路
-            # （settle_tickets）で精算し、現行A/Bと並走比較できるように
-            # する。買い目が無いレースでは None のまま。
-            if race.get("kind_pattern_shadow"):
-                race["kind_pattern_shadow_settlement"] = settle_tickets(
-                    race.get("kind_pattern_shadow") or [], finishes, payouts)
-            # v34.19: 配分D shadow も本体と同じ精算経路（settle_tickets）
-            # で精算し、現行A/Bと並走比較できるようにする。買い目が
-            # 無いレースでは None のまま。
-            if race.get("alloc_d"):
-                race["alloc_d_settlement"] = settle_tickets(
-                    race.get("alloc_d") or [], finishes, payouts)
-            if race.get("floor_tilt_shadow"):
-                race["floor_tilt_settlement"] = settle_tickets(
-                    race.get("floor_tilt_shadow") or [], finishes, payouts)
-            # SHD_P2A_TRIO_CONC_V1: 3連複集中shadowも同一精算経路
-            if race.get("p2a_trio_conc_shadow"):
-                race["p2a_trio_conc_settlement"] = settle_tickets(
-                    race.get("p2a_trio_conc_shadow") or [], finishes, payouts)
-            # v35.1 案Bシャドウ（推定<6.0倍カット）も本体と同一精算経路で精算
+            # v35.1 案Bシャドウ（推定<6.0倍カット）を本体と同一精算経路で精算
+            # ※ 旧v34系シャドウ（alloc_d / stake / kind_pattern / floor_tilt /
+            #   p2a_trio_conc / hybrid_shadow / phase1_sel / trifecta_challenge）は
+            #   v35.1 移行に伴い新規生成・精算を廃止（過去履歴の互換読込は維持）。
             if race.get("v35_b_shadow"):
                 race["v35_b_shadow_settlement"] = settle_tickets(
                     race.get("v35_b_shadow") or [], finishes, payouts)
-            # v34.20: 金額の強弱 shadow も本体と同じ精算経路
-            # （settle_tickets）で精算し、現行（一律額）と並走比較
-            # できるようにする。買い目が無いレースでは None のまま。
-            if race.get("stake_shadow"):
-                race["stake_shadow_settlement"] = settle_tickets(
-                    race.get("stake_shadow") or [], finishes, payouts)
-            # v34.22: HYBRID_SHADOW も本体と同じ精算経路（settle_tickets）
-            # で精算し、本番・既存 shadow と同一レースで比較できるように
-            # する。買い目が無いレースでは None のまま。
-            if race.get("hybrid_shadow_tickets"):
-                race["hybrid_shadow_settlement"] = settle_tickets(
-                    race.get("hybrid_shadow_tickets") or [], finishes, payouts)
-            # 第1次検証 P2: B/C も本体と同じ精算経路 (settle_tickets)
-            # で精算し、A/D と同一レースで比較できるようにする。
-            if race.get("phase1_sel_tickets"):
-                race["phase1_sel_settlement"] = {
-                    k: settle_tickets(v or [], finishes, payouts)
-                    for k, v in (race.get("phase1_sel_tickets") or {}).items()
-                    if v}
             # v34.16: pool shadow 計測用に、実際の3着内組み合わせの
             # 3連複配当（100円あたり）を保存する。仮想ラインの払戻
             # 計算に使う計測専用の値で、本体の精算には使わない。
@@ -5386,29 +5346,16 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     occult_pick = pick_occult_horse(ranked, venue or "競馬場未取得", post)
     # v34.10: オカルト買い目（3連単2点）。注目馬がいるレースだけ生成する。
     occult_trifecta = build_occult_trifecta(ranked, occult_pick)
-    # v34.13: 3連単チャレンジ枠の買い目（固定3パターン・shadow計測専用。
-    # 集計対象はおすすめ以上の本精算レースのみで、calculate_stats 側で絞る）
-    trifecta_challenge = build_trifecta_challenge(ranked)
-    # v34.17: 種別専用買い方 shadow（中央13頭以上/中央12頭以下/地方）。
-    # 現行パターンA/Bと同じ総額で組み立て、精算まで並走計測する。
-    # 本番の買い目・配分には一切使わない。
-    kind_pattern_shadow = build_kind_pattern_shadow(
-        ranked, outsiders, verified, kind, count)
-    # v34.19: 配分D shadow（馬連寄せ配分。買い目の組み合わせ・総額は
-    # 現行パターンA/Bと同一）。本番の買い目・配分には一切使わない。
-    alloc_d = build_alloc_d_tickets(ranked, outsiders, verified)
-    floor_tilt_shadow = build_floor_tilt_shadow(ranked, tickets, kind)
-    # SHD_P2A_TRIO_CONC_V1: 3連複集中shadow（記録のみ・2026-12-29前方開始）
-    p2a_trio_conc_shadow = build_p2a_trio_conc_shadow(
-        ranked, tickets, bet_eligible, date_iso)
     # v35.1 案Bシャドウ（推定<6.0倍カット・計測専用・本番不使用）
     v35_b_shadow = build_v35_b_shadow(
         ranked, verified, kind=kind, surface=surface, venue=venue)
-    # v34.20: 金額の強弱 shadow（総額の段階化。配分比率・買い目の
-    # 組み合わせは現行パターンA/Bと同一で、段階は最終グレードと
-    # 種別で決める）。本番の買い目・配分には一切使わない。
-    stake_shadow = build_stake_shadow_tickets(
-        ranked, outsiders, verified, race_grade, kind)
+    # 旧v34系シャドウは v35.1 移行に伴い新規生成を廃止（キー互換のみ空で保持）
+    trifecta_challenge = {}
+    kind_pattern_shadow = []
+    alloc_d = []
+    floor_tilt_shadow = []
+    p2a_trio_conc_shadow = []
+    stake_shadow = []
     # v34.15: レース単位の hybrid メタ（使用したテーブル版と、全出走馬の
     # 中で時計指数ベストが最大の馬）。特徴量の前方保存に使う計測専用で、
     # 選定・スコア・買い目には一切使わない。
@@ -5435,13 +5382,8 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
             _h["class_drop"] = None
         else:
             _h["class_drop"] = _today_class_rank < _pc
-    # v34.22: HYBRID_SHADOW の買い目（時計・血統・クラスの統合選定。
-    # クラス特徴量の付与が終わった後に組み立てる）。本番の買い目・
-    # 配分・選定には一切使わない。
-    hybrid_shadow_tickets, hybrid_shadow_meta = build_hybrid_shadow(
-        ranked, verified)
-    # 第1次検証 P2: 選定分解 shadow の B/C 買い目（計測専用・本番不使用）
-    phase1_sel_tickets = build_phase1_sel_shadow(ranked, outsiders, verified)
+    hybrid_shadow_tickets, hybrid_shadow_meta = [], None
+    phase1_sel_tickets = {}
     return {
         "id": str(rid), "date": date_iso, "kind": kind, "category": source["category"],
         "race_no": rno, "name": name, "course": venue or "競馬場未取得",
@@ -10616,6 +10558,7 @@ def main():
         },
         "three_way_comparison": compute_three_way_comparison(snapshots),
         "v35_ab_comparison": compute_v35_ab_comparison(snapshots),
+        "v35_shadow_lab": compute_v35_shadow_lab(snapshots),
     }
     save_json(OUT, data)
     print(f"{ENGINE_VERSION} | status={status} | today={len(today_races)} | "
@@ -10886,6 +10829,339 @@ def compute_v35_ab_comparison(snapshots):
     }
 
 
+def compute_v35_shadow_lab(snapshots):
+    """v35.1 裏モード統合ラボ（前方計測専用・旧v34シャドウを廃止した精鋭5計測）:
+    1. line2_trigami_matrix: 案A本番 / 案B(<6.0) / 案A+B合体 / 案B強化(<7.5) / 案A見送り分での案B
+    2. line1_shadow_matrix: Line1現行(単500+複300) / 単勝のみ(500) / 1.3-1.6倍単勝のみ(500)
+    3. pure_disagree_shadow: Line2候補における「オッズ1位 != 馬玄純粋ML1位」vs「一致」
+    4. clv_steam_monitor: 予想時オッズ vs 最終オッズのCLV（売れ込み率）＆スチーム/ドリフト馬成績
+    5. venue_surface_matrix: 開催場×馬場別・種別×馬場別のv35本番成績（苦手場の止血監視）
+    6. daily_series: 日次累積損益グラフ用データ（案A本番 / 案B / A+B合体 / L1本番 / L1単勝1.3-1.6）"""
+    import itertools as _it
+
+    def _agg(rows):
+        ordered = sorted(rows, key=lambda x: (x[0], x[1], x[2]))
+        n = len(ordered)
+        if not n:
+            return {
+                "races": 0, "hits": 0, "hit_pct": None,
+                "trigami_hits": 0, "trigami_pct": None,
+                "thin_hits": 0, "thin_pct": None,
+                "stake_yen": 0, "return_yen": 0, "profit_yen": 0,
+                "roi_pct": None, "ex_top3_roi_pct": None,
+                "max_dd_yen": 0, "max_lose_streak": 0,
+                "winning_days": 0, "total_days": 0,
+            }
+        stake = ret = hits = trig = thin = 0
+        cum = peak = max_dd = cur_l = max_l = 0
+        daily = {}
+        pays = []
+        for dt, _pt, _rid, c, r in ordered:
+            stake += c
+            ret += r
+            db = daily.setdefault(dt, [0, 0])
+            db[0] += c
+            db[1] += r
+            if r > 0:
+                hits += 1
+                pays.append(r)
+                if r < c:
+                    trig += 1
+                elif r < c * 1.25:
+                    thin += 1
+                cur_l = 0
+            else:
+                cur_l += 1
+                if cur_l > max_l:
+                    max_l = cur_l
+            cum += (r - c)
+            if cum > peak:
+                peak = cum
+            dd = peak - cum
+            if dd > max_dd:
+                max_dd = dd
+        top3_r = sum(sorted(pays, reverse=True)[:3])
+        ex3 = round((ret - top3_r) / stake * 100, 1) if (stake and n > 3) else None
+        wd = sum(1 for c_d, r_d in daily.values() if r_d >= c_d and c_d > 0)
+        return {
+            "races": n, "hits": hits,
+            "hit_pct": round(hits / n * 100, 1),
+            "trigami_hits": trig,
+            "trigami_pct": round(trig / hits * 100, 1) if hits else None,
+            "thin_hits": thin,
+            "thin_pct": round(thin / hits * 100, 1) if hits else None,
+            "stake_yen": stake, "return_yen": ret, "profit_yen": ret - stake,
+            "roi_pct": round(ret / stake * 100, 1) if stake else None,
+            "ex_top3_roi_pct": ex3,
+            "max_dd_yen": max_dd, "max_lose_streak": max_l,
+            "winning_days": wd, "total_days": len(daily),
+        }
+
+    def _daily_cum(rows):
+        ordered = sorted(rows, key=lambda x: (x[0], x[1], x[2]))
+        cum = 0
+        out = {}
+        for dt, _pt, _rid, c, r in ordered:
+            cum += (r - c)
+            out[dt] = cum
+        return out
+
+    a_prod, b_cut6, ab_combo, b_cut75, b_on_a_skip = [], [], [], [], []
+    l1_prod, l1_win_only, l1_win_13_16 = [], [], []
+    disagree_l2, agree_l2 = [], []
+    clv_axis = {"n": 0, "clv_sum": 0.0, "shortened": 0, "win": 0, "win_ret": 0.0}
+    steam_b = {"n": 0, "win": 0, "top3": 0, "win_ret": 0.0}
+    drift_b = {"n": 0, "win": 0, "top3": 0, "win_ret": 0.0}
+    venue_map = {}
+    seg_map = {}
+    dates = []
+
+    for s in (snapshots or {}).values():
+        if not s.get("settlement_complete") or not s.get("payout_confirmed", True):
+            continue
+        dt = str(s.get("date") or "")
+        if dt < V35_B_SHADOW_START_DATE:
+            continue
+        pt = str(s.get("post_time") or "")
+        rid = str(s.get("race_id") or "")
+        fp = s.get("frozen_prediction") or {}
+        fp_tk = fp.get("tickets") or {}
+        ah = fp.get("all_horses") or []
+        fin = s.get("result_finishes") or []
+        v35_line = fp_tk.get("v35_line") or s.get("pattern_type")
+        ev = str(s.get("engine_version") or "")
+        is_v35 = ev.startswith("BAGEN_35") or fp_tk.get("v35_line") in ("L1", "L2", "SKIP")
+        if not is_v35:
+            continue
+
+        # 1) Line2 トリガミ対策マトリクス
+        has_v35_a = (
+            s.get("bet_eligible") is not False
+            and v35_line == "L2"
+            and s.get("all_bet_return") is not None
+            and (fp_tk.get("v35_l2_min_est_odds") is not None or ev.startswith("BAGEN_35.1"))
+        )
+        if has_v35_a:
+            c = safe_int(s.get("cost"), 0)
+            r = safe_int(s.get("all_bet_return"), 0)
+            if c > 0:
+                a_prod.append((dt, pt, rid, c, r))
+                dates.append(dt)
+
+        bs = s.get("v35_b_shadow") or []
+        bst = s.get("v35_b_shadow_settlement") or {}
+        if bs and bst.get("settlement_complete") and bst.get("all_bet_return") is not None:
+            b0 = bs[0] or {}
+            bc = safe_int(b0.get("cost_yen"), 0)
+            br = safe_int(bst.get("all_bet_return"), 0)
+            if bc > 0:
+                rec = (dt, pt, rid, bc, br)
+                b_cut6.append(rec)
+                dates.append(dt)
+                if b0.get("a_skipped"):
+                    b_on_a_skip.append(rec)
+                else:
+                    ab_combo.append(rec)
+            # 案B強化 (<7.5倍カット): line_items の est_odds と公式 trio_payout から厳密精算
+            tpay = s.get("trio_payout")
+            if len(fin) >= 3 and tpay is not None:
+                fset = frozenset(fin[:3])
+                kept75 = [it for it in (b0.get("line_items") or [])
+                          if isinstance(it.get("est_odds"), (int, float)) and it["est_odds"] >= 7.5]
+                if kept75:
+                    c75 = sum(safe_int(it.get("stake_yen"), 100) for it in kept75)
+                    hit75 = any(frozenset(it.get("horses") or []) == fset for it in kept75)
+                    r75 = int(tpay) if hit75 else 0
+                    b_cut75.append((dt, pt, rid, c75, r75))
+
+        # 2) Line1 改善シャドウ（現行単複 vs 単勝のみ vs 1.3-1.6単勝のみ）
+        if s.get("bet_eligible") is not False and v35_line == "L1" and s.get("all_bet_return") is not None:
+            c1 = safe_int(s.get("cost"), 0)
+            r1 = safe_int(s.get("all_bet_return"), 0)
+            if c1 > 0:
+                l1_prod.append((dt, pt, rid, c1, r1))
+                dates.append(dt)
+            win_line = next((l for l in (s.get("settled_lines") or [])
+                             if isinstance(l, dict) and l.get("type") == "win"), None)
+            top1 = (fp.get("top5") or ah or [{}])[0] or {}
+            ax_odds = top1.get("odds")
+            if win_line is not None:
+                wc = safe_int(win_line.get("stake_yen"), 500)
+                wr = safe_int(win_line.get("return_yen"), 0)
+            elif ax_odds and fin:
+                wc = 500
+                wr = int(round(float(ax_odds) * 500)) if top1.get("horse_no") == fin[0] else 0
+            else:
+                wc = wr = 0
+            if wc > 0:
+                l1_win_only.append((dt, pt, rid, wc, wr))
+                if isinstance(ax_odds, (int, float)) and ax_odds >= 1.3:
+                    l1_win_13_16.append((dt, pt, rid, wc, wr))
+
+        # 3) 純粋ML不一致シャドウ（L2候補でオッズ1位 != 馬玄純粋1位）
+        is_l2_cand = bool(fp_tk.get("v35_l2_candidate") or v35_line == "L2" or bs)
+        if is_l2_cand and len(ah) >= 5 and len(fin) >= 3 and s.get("trio_payout"):
+            valid_ah = [h for h in ah if isinstance(h.get("odds"), (int, float)) and h["odds"] > 0]
+            has_pure = any(h.get("v35_pure_rank") is not None for h in valid_ah)
+            if has_pure and len(valid_ah) >= 5:
+                m1 = min(valid_ah, key=lambda h: (h["odds"], h.get("horse_no", 99)))["horse_no"]
+                p1 = min(valid_ah, key=lambda h: (h.get("v35_pure_rank") or 999, h.get("horse_no", 99)))["horse_no"]
+                rk = sorted(valid_ah, key=lambda h: (h.get("rank") or 999, h.get("horse_no", 99)))
+                ax_no = rk[0]["horse_no"]
+                ps = [h["horse_no"] for h in rk[1:5]]
+                cbs = [frozenset((ax_no, x, y)) for x, y in _it.combinations(ps, 2)]
+                fset = frozenset(fin[:3])
+                ret_d = int(s["trio_payout"]) if fset in cbs else 0
+                rec_d = (dt, pt, rid, 600, ret_d)
+                if m1 != p1:
+                    disagree_l2.append(rec_d)
+                else:
+                    agree_l2.append(rec_d)
+
+        # 4) CLV（予想時オッズ vs 最終オッズ）＆ スチーム/ドリフト監視
+        lo = s.get("last_odds") or {}
+        if ah and lo and len(fin) >= 3:
+            fset = frozenset(fin[:3])
+            moved = False
+            pairs = []
+            for h in ah:
+                hno = h.get("horse_no")
+                po = h.get("odds")
+                co = lo.get(str(hno))
+                if isinstance(po, (int, float)) and po > 0 and isinstance(co, (int, float)) and co > 0:
+                    if abs(po - co) >= 0.05:
+                        moved = True
+                    pairs.append((h, float(po), float(co)))
+            if moved:
+                for h, po, co in pairs:
+                    hno = h.get("horse_no")
+                    ratio = co / po
+                    if h.get("rank") == 1 and isinstance(h.get("v35_boost"), (int, float)) and h["v35_boost"] >= 1.02:
+                        clv_axis["n"] += 1
+                        clv_axis["clv_sum"] += (po / co - 1.0) * 100.0
+                        if co < po:
+                            clv_axis["shortened"] += 1
+                        if hno == fin[0]:
+                            clv_axis["win"] += 1
+                            clv_axis["win_ret"] += co * 100.0
+                    if ratio <= 0.85:
+                        steam_b["n"] += 1
+                        if hno == fin[0]:
+                            steam_b["win"] += 1
+                            steam_b["win_ret"] += co * 100.0
+                        if hno in fset:
+                            steam_b["top3"] += 1
+                    elif ratio >= 1.20:
+                        drift_b["n"] += 1
+                        if hno == fin[0]:
+                            drift_b["win"] += 1
+                            drift_b["win_ret"] += co * 100.0
+                        if hno in fset:
+                            drift_b["top3"] += 1
+
+        # 5) 開催場×馬場別・種別×馬場別 v35本番成績
+        if s.get("bet_eligible") is not False and v35_line in ("L1", "L2") and s.get("all_bet_return") is not None:
+            cv = safe_int(s.get("cost"), 0)
+            rv = safe_int(s.get("all_bet_return"), 0)
+            if cv > 0:
+                vkey = f"{s.get('course') or '不明'}({s.get('surface') or '不明'})"
+                skey = f"{s.get('kind') or '不明'}・{s.get('surface') or '不明'}"
+                for mp, ky in ((venue_map, vkey), (seg_map, skey)):
+                    b = mp.setdefault(ky, {"races": 0, "hits": 0, "stake_yen": 0, "return_yen": 0})
+                    b["races"] += 1
+                    if rv > 0:
+                        b["hits"] += 1
+                    b["stake_yen"] += cv
+                    b["return_yen"] += rv
+
+    def _fmt_bucket(mp):
+        rows_out = []
+        for k, b in mp.items():
+            st_y = b["stake_yen"]
+            rt_y = b["return_yen"]
+            rows_out.append({
+                "label": k,
+                "races": b["races"],
+                "hits": b["hits"],
+                "hit_pct": round(b["hits"] / b["races"] * 100, 1) if b["races"] else None,
+                "stake_yen": st_y,
+                "return_yen": rt_y,
+                "profit_yen": rt_y - st_y,
+                "roi_pct": round(rt_y / st_y * 100, 1) if st_y else None,
+            })
+        rows_out.sort(key=lambda x: (-x["races"], -(x["roi_pct"] or 0)))
+        return rows_out
+
+    def _fmt_move(b):
+        n = b["n"]
+        return {
+            "horses": n,
+            "win_pct": round(b["win"] / n * 100, 1) if n else None,
+            "top3_pct": round(b["top3"] / n * 100, 1) if n else None,
+            "win_roi_pct": round(b["win_ret"] / (n * 100) * 100, 1) if n else None,
+        }
+
+    cn = clv_axis["n"]
+    all_days = sorted({
+        *(_daily_cum(a_prod).keys()), *(_daily_cum(b_cut6).keys()),
+        *(_daily_cum(ab_combo).keys()), *(_daily_cum(l1_prod).keys()),
+        *(_daily_cum(l1_win_13_16).keys()),
+    })
+    return {
+        "schema": "bagen_v35_shadow_lab_v1",
+        "start_date": V35_B_SHADOW_START_DATE,
+        "period": {"from": min(dates) if dates else None, "to": max(dates) if dates else None},
+        "line2_trigami_matrix": {
+            "a_prod": _agg(a_prod),
+            "b_cut6": _agg(b_cut6),
+            "ab_combo": _agg(ab_combo),
+            "b_cut75": _agg(b_cut75),
+            "b_on_a_skipped": _agg(b_on_a_skip),
+        },
+        "line1_shadow_matrix": {
+            "l1_prod_win_place": _agg(l1_prod),
+            "l1_win_only": _agg(l1_win_only),
+            "l1_win_13_16": _agg(l1_win_13_16),
+        },
+        "pure_disagree_shadow": {
+            "disagree_l2": _agg(disagree_l2),
+            "agree_l2": _agg(agree_l2),
+            "oos_reference": {
+                "disagree_high_form_oos_roi_pct": 98.0,
+                "agree_high_form_oos_roi_pct": 58.2,
+            },
+        },
+        "clv_steam_monitor": {
+            "boosted_axis": {
+                "races": cn,
+                "avg_clv_pct": round(clv_axis["clv_sum"] / cn, 2) if cn else None,
+                "shortened_pct": round(clv_axis["shortened"] / cn * 100, 1) if cn else None,
+                "win_pct": round(clv_axis["win"] / cn * 100, 1) if cn else None,
+                "win_roi_pct": round(clv_axis["win_ret"] / (cn * 100) * 100, 1) if cn else None,
+            },
+            "steam_horses_drop15pct": _fmt_move(steam_b),
+            "drift_horses_rise20pct": _fmt_move(drift_b),
+        },
+        "venue_surface_matrix": {
+            "by_segment": _fmt_bucket(seg_map),
+            "by_venue_surface": _fmt_bucket(venue_map),
+        },
+        "daily_series": {
+            "dates": all_days,
+            "a_prod": _daily_cum(a_prod),
+            "b_cut6": _daily_cum(b_cut6),
+            "ab_combo": _daily_cum(ab_combo),
+            "l1_prod": _daily_cum(l1_prod),
+            "l1_win_13_16": _daily_cum(l1_win_13_16),
+        },
+        "retired_v34_shadows": [
+            "alloc_c", "alloc_d", "stake_shadow", "kind_pattern_shadow",
+            "pool_shadow", "trio_trim", "hybrid_shadow", "floor_tilt_shadow",
+            "p2a_trio_conc_shadow", "phase1_sel_tickets", "trifecta_challenge",
+        ],
+    }
+
+
 def _settle_target_reached(race):
     """settle-only の精算対象判定。通常実行の parse_race と同じ
     「発走時刻+10分を過ぎたら終了扱い」に、保存済みの is_finished を
@@ -11051,6 +11327,7 @@ def main_settle_only():
             },
             "three_way_comparison": compute_three_way_comparison(snapshots),
             "v35_ab_comparison": compute_v35_ab_comparison(snapshots),
+            "v35_shadow_lab": compute_v35_shadow_lab(snapshots),
         })
         save_json(OUT, existing)
     print(f"{ENGINE_VERSION} SETTLE-ONLY | attempted={attempted} | "
