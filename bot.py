@@ -575,7 +575,8 @@ JST = timezone(timedelta(hours=9))
 NOW = datetime.now(JST)
 TODAY = NOW.strftime("%Y%m%d")
 TOMORROW = (NOW + timedelta(days=1)).strftime("%Y%m%d")
-ENGINE_VERSION = "BAGEN_35.0_RESIDUAL_2LINE"
+ENGINE_VERSION = "BAGEN_35.1_TRIGAMI_A_SHADOW_B"
+V35_B_SHADOW_START_DATE = "2026-12-31"
 MAX_NEW_FORM_FETCHES = 48
 FORM_FETCHED_THIS_RUN = 0
 HORSE_FORM_CACHE = {}
@@ -3939,13 +3940,62 @@ def build_tickets(ranked, outsiders, verified, kind=None, surface=None):
     return [ticket]
 
 
+def _estimate_trio_odds_dh(ranked, combos, payout_rate=0.75):
+    """v35.1: 市場ベースライン Discounted Harville（3段階α）で各3連複の推定配当倍率を算出。
+    - 実オッズが取得できた全頭で正規化市場確率 mkt_p を計算し、
+      v35_model.json の market_baseline（stage1/2/3 alpha）で3連複的中確率を求める。
+    - 推定配当倍率 = payout_rate (0.75) / P_DH(combo)。
+    - 案A（本線推定<4.0倍レース見送り）および案Bシャドウ（推定<6.0倍カット）の共通基盤。"""
+    import itertools as _it
+    odds_map = {}
+    for h in (ranked or []):
+        hno = h.get("horse_no")
+        o = h.get("odds")
+        if isinstance(hno, int) and isinstance(o, (int, float)) and o > 0:
+            odds_map[hno] = float(o)
+    if len(odds_map) < 5 or not combos:
+        return {}
+    raw_p = {hno: 1.0 / o for hno, o in odds_map.items()}
+    tot_p = sum(raw_p.values())
+    if tot_p <= 0:
+        return {}
+    log_mp = {hno: math.log(max(1e-6, v / tot_p)) for hno, v in raw_p.items()}
+    mb = (V35_MODEL or {}).get("market_baseline") or {}
+    alphas = (
+        float(mb.get("stage1_alpha", 1.077477)),
+        float(mb.get("stage2_alpha", 0.824405)),
+        float(mb.get("stage3_alpha", 0.651755)),
+    )
+    sc_m = [{hno: a * lp for hno, lp in log_mp.items()} for a in alphas]
+    all_hnos = list(odds_map.keys())
+    out = {}
+    for cb in combos:
+        key = tuple(sorted(cb))
+        if len(key) != 3 or any(x not in odds_map for x in key):
+            continue
+        tot = 0.0
+        for perm in _it.permutations(key):
+            rem = list(all_hnos)
+            pr = 1.0
+            for st, hno in enumerate(perm):
+                sc = sc_m[st]
+                mx = max(sc[x] for x in rem)
+                ex = {x: math.exp(sc[x] - mx) for x in rem}
+                pr *= ex[hno] / sum(ex.values())
+                rem.remove(hno)
+            tot += pr
+        out[key] = round(float(payout_rate) / max(1e-6, tot), 2)
+    return out
+
+
 def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=None):
-    """v35.0: Phase 1（止血見送り）＋ Phase 2（2ライン買い目）本番生成。
+    """v35.1: Phase 1（止血見送り）＋ Phase 2（2ライン買い目）＋ 案A（ガチガチ戦見送り）本番生成。
     - Line1 安定ライン（強本命・単複）: 軸オッズ 1.1〜1.6倍 & 12頭以下 & v35ブースト>=1.00
       → 単勝500円 + 複勝300円（計800円）
-    - Line2 高配当ライン（v35軸3連複6点）: 軸オッズ 1.8〜3.0倍 & 12頭以下 & v35ブースト>=1.02
+    - Line2 高配当ライン（v35軸3連複6点・案A適用）: 軸オッズ 1.8〜3.0倍 & 12頭以下 & v35ブースト>=1.02
+      & 6点中の最安推定オッズ >= 4.0倍（案A: 本線推定<4.0倍のガチガチ戦は丸ごとSKIP）
       → 3連複 1軸→相手4頭流し 6点×100円（計600円）
-    - 障害・帯広・13頭以上・オッズ未取得・3倍超の大混戦・1.6〜1.8帯・残差裏付け不足は見送り。
+    - 障害・帯広・13頭以上・オッズ未取得・3倍超の大混戦・1.6〜1.8帯・残差裏付け不足・ガチガチ戦は見送り。
     """
     import itertools as _it
     if not verified or len(ranked) < 5:
@@ -3966,15 +4016,20 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
 
     names = {"win": "単勝", "place": "複勝", "trio": "3連複"}
 
-    def _mk_items(raw_lines):
+    def _mk_items(raw_lines, est_map=None):
         out = []
         for typ, hs, stake in raw_lines:
             if len(set(hs)) != len(hs) or not all(isinstance(n, int) and 1 <= n <= 18 for n in hs):
                 continue
-            out.append({
+            item = {
                 "type": typ, "horses": hs, "stake_yen": stake,
                 "label": f"{names[typ]} {'-'.join(map(str, hs))} ({stake}円)",
-            })
+            }
+            if est_map and typ == "trio":
+                eo = est_map.get(tuple(sorted(hs)))
+                if eo is not None:
+                    item["est_odds"] = eo
+            out.append(item)
         return out
 
     skip_flag = None
@@ -3995,12 +4050,16 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
     l2_min_o = float(l2_cfg.get("min_odds", 1.8))
     l2_max_o = float(l2_cfg.get("max_odds", 3.0))
     l2_min_b = float(l2_cfg.get("min_boost", 1.02))
+    l2_min_main_est = float(l2_cfg.get("min_main_combo_est_odds", 4.0))
+    trio_payout_rate = float(l2_cfg.get("trio_payout_rate", 0.75))
 
     # Determine Line 1 / Line 2 / Skip
     v35_line = "SKIP"
     pattern = "SKIP"
     label = "v35 見送り（参考買い目のみ）"
     items = []
+    l2_candidate = False
+    l2_min_est = None
     if skip_flag is None:
         if l1_min_o <= axis_odds <= l1_max_o:
             if axis_boost >= l1_min_b:
@@ -4015,13 +4074,22 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
                 skip_reason = f"強本命帯だがv35残差ブースト不足（{axis_boost:.3f} < {l1_min_b:.2f}）"
         elif l2_min_o <= axis_odds < l2_max_o:
             if axis_boost >= l2_min_b:
-                v35_line = "L2"
-                pattern = "L2"
-                label = l2_cfg.get("name") or "Line2 高配当ライン（v35軸3連複6点）"
-                u_st = int(l2_cfg.get("unit_stake_yen", 100))
-                raw_trio = [("trio", sorted([a, x, y]), u_st)
-                            for x, y in _it.combinations(partners, 2)]
-                items = _mk_items(raw_trio)
+                l2_candidate = True
+                combos = [sorted([a, x, y]) for x, y in _it.combinations(partners, 2)]
+                est_map = _estimate_trio_odds_dh(ranked, combos, payout_rate=trio_payout_rate)
+                l2_min_est = min(est_map.values()) if est_map else None
+                if l2_min_est is not None and l2_min_est < l2_min_main_est:
+                    skip_flag = "v35_chalk_trio_skip"
+                    skip_reason = (
+                        f"本線3連複推定{l2_min_est:.1f}倍 < {l2_min_main_est:.1f}倍"
+                        "（ガチガチ戦・案A見送り）")
+                else:
+                    v35_line = "L2"
+                    pattern = "L2"
+                    label = l2_cfg.get("name") or "Line2 高配当ライン（v35軸3連複6点・案Aガチガチ除外）"
+                    u_st = int(l2_cfg.get("unit_stake_yen", 100))
+                    raw_trio = [("trio", cb, u_st) for cb in combos]
+                    items = _mk_items(raw_trio, est_map=est_map)
             else:
                 skip_flag = "v35_no_residual_edge"
                 skip_reason = f"v35残差ブースト不足（{axis_boost:.3f} < {l2_min_b:.2f}）"
@@ -4044,8 +4112,9 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
         note = (f"v35 Line1（安定ライン）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
                 f"v35ブースト{axis_boost:.3f}倍。単勝＋複勝で的中率と日次安定を重視。")
     elif v35_line == "L2":
-        note = (f"v35 Line2（高配当ライン）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
-                f"v35ブースト{axis_boost:.3f}倍。v35上位5頭の3連複1軸流し6点。")
+        est_txt = f" / 本線推定{l2_min_est:.1f}倍(>=4.0倍クリア)" if l2_min_est is not None else ""
+        note = (f"v35 Line2（高配当ライン・案A適用）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
+                f"v35ブースト{axis_boost:.3f}倍{est_txt}。v35上位5頭の3連複1軸流し6点。")
     else:
         note = f"v35見送り（{skip_reason}）。買わないレースとして記録。"
 
@@ -4054,16 +4123,97 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
         "pattern": label,
         "v35_line": v35_line,
         "v35_axis_boost": axis_boost,
+        "v35_l2_candidate": l2_candidate,
+        "v35_l2_min_est_odds": l2_min_est,
         "cost_yen": cost,
         "lines": [x["label"] for x in items],
         "line_items": items,
         "note": note,
-        "guard_version": "BAGEN_V35_2LINE_20261231",
+        "guard_version": "BAGEN_V35_1_TRIGAMI_A_20261231",
         "floor_met": skip_flag is None,
         "skip_flag": skip_flag,
         "skip_reason": skip_reason,
     }
     return [ticket]
+
+
+def build_v35_b_shadow(ranked, verified, kind=None, surface=None, venue=None):
+    """v35.1 案Bシャドウ（計測専用・本番不使用）:
+    Line2 基本条件（1.8<=軸<3.0・12頭以下・v35ブースト>=1.02・障害/帯広除外）を通過した
+    全レース（案Aでガチガチ見送りされたレースも含む）に対し、
+    Discounted Harville 推定配当が 6.0倍未満の買い目だけを除外して残りフラット100円で買う。
+    本番の選定・買い目・ゲート・精算には一切影響しない。"""
+    try:
+        import itertools as _it
+        if not verified or not ranked or len(ranked) < 5:
+            return []
+        policy = (V35_MODEL or {}).get("two_line_policy") or {}
+        l2_cfg = policy.get("line2") or {}
+        excl_surfaces = set(policy.get("excluded_surfaces") or ("障害",))
+        excl_courses = set(policy.get("excluded_courses") or ("帯広",))
+        if surface in excl_surfaces or venue in excl_courses or not surface or surface == "未取得":
+            return []
+        if len(ranked) > int(l2_cfg.get("max_runners", 12)):
+            return []
+        axis = ranked[0]
+        axis_odds = axis.get("odds")
+        axis_boost = axis.get("v35_boost")
+        if not axis.get("v35_active") or axis_odds is None or axis_boost is None:
+            return []
+        l2_min_o = float(l2_cfg.get("min_odds", 1.8))
+        l2_max_o = float(l2_cfg.get("max_odds", 3.0))
+        l2_min_b = float(l2_cfg.get("min_boost", 1.02))
+        if not (l2_min_o <= axis_odds < l2_max_o and axis_boost >= l2_min_b):
+            return []
+
+        a = axis["horse_no"]
+        partners = [h["horse_no"] for h in ranked[1:5]]
+        combos = [sorted([a, x, y]) for x, y in _it.combinations(partners, 2)]
+        trio_payout_rate = float(l2_cfg.get("trio_payout_rate", 0.75))
+        est_map = _estimate_trio_odds_dh(ranked, combos, payout_rate=trio_payout_rate)
+        if not est_map:
+            return []
+        min_est = min(est_map.values())
+        min_main_a = float(l2_cfg.get("min_main_combo_est_odds", 4.0))
+        cut_th = float(l2_cfg.get("shadow_b_min_combo_est_odds", 6.0))
+        u_st = int(l2_cfg.get("unit_stake_yen", 100))
+
+        items = []
+        cut_count = 0
+        for cb in combos:
+            eo = est_map.get(tuple(cb))
+            if eo is None or eo < cut_th:
+                cut_count += 1
+                continue
+            items.append({
+                "type": "trio",
+                "horses": cb,
+                "stake_yen": u_st,
+                "est_odds": eo,
+                "label": f"3連複 {'-'.join(map(str, cb))} ({u_st}円)",
+            })
+        if not items:
+            return []
+        cost = sum(x["stake_yen"] for x in items)
+        return [{
+            "pattern_type": "L2_SHADOW_B_CUT6",
+            "pattern": f"v35 案Bシャドウ（推定<{cut_th:.1f}倍カット・{len(items)}点）",
+            "cost_yen": cost,
+            "lines": [x["label"] for x in items],
+            "line_items": items,
+            "v35_l2_min_est_odds": min_est,
+            "a_skipped": bool(min_est < min_main_a),
+            "cut_threshold": cut_th,
+            "cut_count": cut_count,
+            "kept_count": len(items),
+            "note": (f"案Bシャドウ: Line2候補6点から推定<{cut_th:.1f}倍を{cut_count}点カットし"
+                     f"{len(items)}点({cost}円)を残存。本番案Aは"
+                     f"{'見送り(本線<4.0倍)' if min_est < min_main_a else '購入(6点)'}。"),
+            "guard_version": "BAGEN_V35_SHADOW_B_CUT6_20261231",
+        }]
+    except Exception:
+        return []
+
 
 
 
@@ -5021,6 +5171,10 @@ def fetch_and_settle_result(race, source):
             if race.get("p2a_trio_conc_shadow"):
                 race["p2a_trio_conc_settlement"] = settle_tickets(
                     race.get("p2a_trio_conc_shadow") or [], finishes, payouts)
+            # v35.1 案Bシャドウ（推定<6.0倍カット）も本体と同一精算経路で精算
+            if race.get("v35_b_shadow"):
+                race["v35_b_shadow_settlement"] = settle_tickets(
+                    race.get("v35_b_shadow") or [], finishes, payouts)
             # v34.20: 金額の強弱 shadow も本体と同じ精算経路
             # （settle_tickets）で精算し、現行（一律額）と並走比較
             # できるようにする。買い目が無いレースでは None のまま。
@@ -5247,6 +5401,9 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     # SHD_P2A_TRIO_CONC_V1: 3連複集中shadow（記録のみ・2026-12-29前方開始）
     p2a_trio_conc_shadow = build_p2a_trio_conc_shadow(
         ranked, tickets, bet_eligible, date_iso)
+    # v35.1 案Bシャドウ（推定<6.0倍カット・計測専用・本番不使用）
+    v35_b_shadow = build_v35_b_shadow(
+        ranked, verified, kind=kind, surface=surface, venue=venue)
     # v34.20: 金額の強弱 shadow（総額の段階化。配分比率・買い目の
     # 組み合わせは現行パターンA/Bと同一で、段階は最終グレードと
     # 種別で決める）。本番の買い目・配分には一切使わない。
@@ -5330,6 +5487,8 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
         "floor_tilt_settlement": None,
         "p2a_trio_conc_shadow": p2a_trio_conc_shadow,
         "p2a_trio_conc_settlement": None,
+        "v35_b_shadow": v35_b_shadow,
+        "v35_b_shadow_settlement": None,
         # v34.20: 金額の強弱 shadow（買い目と精算結果。計測専用）
         "stake_shadow": stake_shadow,
         "stake_shadow_settlement": None,
@@ -6098,6 +6257,8 @@ def update_snapshot(snapshots, race):
         "floor_tilt_settlement": race.get("floor_tilt_settlement") or old.get("floor_tilt_settlement"),
         "p2a_trio_conc_shadow": race.get("p2a_trio_conc_shadow") or old.get("p2a_trio_conc_shadow") or [],
         "p2a_trio_conc_settlement": race.get("p2a_trio_conc_settlement") or old.get("p2a_trio_conc_settlement"),
+        "v35_b_shadow": race.get("v35_b_shadow") or old.get("v35_b_shadow") or [],
+        "v35_b_shadow_settlement": race.get("v35_b_shadow_settlement") or old.get("v35_b_shadow_settlement"),
         # 厳選朝固定（2026-12-29）: 朝に刻んだ厳選フラグを履歴にも保持し、
         # 日中の再生成・精算で上書きしない（固定済みTrueは旧値を優先）
         "strict_fixed": (True if old.get("strict_fixed") is True
@@ -10133,6 +10294,21 @@ def build_shadow_summary(snapshots, stats):
             lambda x: safe_int(
                 (x.get("hybrid_shadow_settlement") or {}).get(
                     "all_bet_return"), 0)),
+        "v35_a_line2": (
+            [x for x in main_rows
+             if str(x.get("date") or "") >= V35_B_SHADOW_START_DATE
+             and (((x.get("frozen_prediction") or {}).get("tickets") or {}).get("v35_line") == "L2"
+                  or x.get("pattern_type") == "L2")],
+            lambda x: safe_int(x.get("cost"), 0),
+            lambda x: safe_int(x.get("all_bet_return"), 0)),
+        "v35_b_shadow": (
+            _rows("v35_b_shadow", "v35_b_shadow_settlement",
+                  V35_B_SHADOW_START_DATE, settled_all),
+            lambda x: safe_int(
+                ((x.get("v35_b_shadow") or [{}])[0]).get("cost_yen"), 0),
+            lambda x: safe_int(
+                (x.get("v35_b_shadow_settlement") or {}).get(
+                    "all_bet_return"), 0)),
     }
     systems = {}
     daily = {}
@@ -10439,6 +10615,7 @@ def main():
             ),
         },
         "three_way_comparison": compute_three_way_comparison(snapshots),
+        "v35_ab_comparison": compute_v35_ab_comparison(snapshots),
     }
     save_json(OUT, data)
     print(f"{ENGINE_VERSION} | status={status} | today={len(today_races)} | "
@@ -10583,6 +10760,129 @@ def compute_three_way_comparison(snapshots):
             "win_roi_pct": round(div["win_return"] / (dn * 100) * 100, 1) if dn else None,
         },
         "oos_reference_202612": (V35_MODEL.get("pure_model") or {}).get("oos_audit"),
+    }
+
+
+def compute_v35_ab_comparison(snapshots):
+    """v35.1: 案A（本番: 本線推定<4.0倍レース見送り）vs 案B（シャドウ: 推定<6.0倍カット）の前方比較。
+    V35_B_SHADOW_START_DATE 以降の精算完了レースを対象に、
+    的中率・トリガミ率・薄利率(<1.25x)・回収率・ex3回収率・MaxDD・最大連敗・日次勝率を集計する。"""
+    def _agg(rows):
+        ordered = sorted(rows, key=lambda x: (x[0], x[1], x[2]))
+        n = len(ordered)
+        if not n:
+            return {
+                "races": 0, "hits": 0, "hit_pct": None,
+                "trigami_hits": 0, "trigami_pct": None,
+                "thin_hits": 0, "thin_pct": None,
+                "stake_yen": 0, "return_yen": 0, "profit_yen": 0,
+                "roi_pct": None, "ex_top3_roi_pct": None,
+                "max_dd_yen": 0, "max_lose_streak": 0,
+                "winning_days": 0, "total_days": 0,
+            }
+        stake = ret = hits = trig = thin = 0
+        cum = peak = max_dd = cur_l = max_l = 0
+        daily = {}
+        pays = []
+        for dt, _pt, _rid, c, r in ordered:
+            stake += c
+            ret += r
+            db = daily.setdefault(dt, [0, 0])
+            db[0] += c
+            db[1] += r
+            if r > 0:
+                hits += 1
+                pays.append((c, r))
+                if r < c:
+                    trig += 1
+                elif r < c * 1.25:
+                    thin += 1
+                cur_l = 0
+            else:
+                cur_l += 1
+                if cur_l > max_l:
+                    max_l = cur_l
+            cum += (r - c)
+            if cum > peak:
+                peak = cum
+            dd = peak - cum
+            if dd > max_dd:
+                max_dd = dd
+        top3_r = sum(x[1] for x in sorted(pays, key=lambda x: -x[1])[:3])
+        ex3_roi = round((ret - top3_r) / stake * 100, 1) if (stake and n > 3) else None
+        win_days = sum(1 for c_d, r_d in daily.values() if r_d >= c_d and c_d > 0)
+        return {
+            "races": n,
+            "hits": hits,
+            "hit_pct": round(hits / n * 100, 1),
+            "trigami_hits": trig,
+            "trigami_pct": round(trig / hits * 100, 1) if hits else None,
+            "thin_hits": thin,
+            "thin_pct": round(thin / hits * 100, 1) if hits else None,
+            "stake_yen": stake,
+            "return_yen": ret,
+            "profit_yen": ret - stake,
+            "roi_pct": round(ret / stake * 100, 1) if stake else None,
+            "ex_top3_roi_pct": ex3_roi,
+            "max_dd_yen": max_dd,
+            "max_lose_streak": max_l,
+            "winning_days": win_days,
+            "total_days": len(daily),
+        }
+
+    a_rows = []
+    b_rows = []
+    b_on_a_active = []
+    b_on_a_skipped = []
+    dates = []
+
+    for s in (snapshots or {}).values():
+        if not s.get("settlement_complete") or not s.get("payout_confirmed", True):
+            continue
+        dt = str(s.get("date") or "")
+        if dt < V35_B_SHADOW_START_DATE:
+            continue
+        pt = str(s.get("post_time") or "")
+        rid = str(s.get("race_id") or "")
+        fp_tk = ((s.get("frozen_prediction") or {}).get("tickets") or {})
+        v35_line = fp_tk.get("v35_line") or s.get("pattern_type")
+        has_v35_a = (
+            s.get("bet_eligible") is not False
+            and v35_line == "L2"
+            and s.get("all_bet_return") is not None
+            and (fp_tk.get("v35_l2_min_est_odds") is not None
+                 or str(s.get("engine_version") or "").startswith("BAGEN_35.1"))
+        )
+        if has_v35_a:
+            c = safe_int(s.get("cost"), 0)
+            r = safe_int(s.get("all_bet_return"), 0)
+            if c > 0:
+                a_rows.append((dt, pt, rid, c, r))
+                dates.append(dt)
+
+        bs = s.get("v35_b_shadow") or []
+        bst = s.get("v35_b_shadow_settlement") or {}
+        if bs and bst.get("settlement_complete") and bst.get("all_bet_return") is not None:
+            bc = safe_int((bs[0] or {}).get("cost_yen"), 0)
+            br = safe_int(bst.get("all_bet_return"), 0)
+            if bc > 0:
+                rec = (dt, pt, rid, bc, br)
+                b_rows.append(rec)
+                dates.append(dt)
+                if (bs[0] or {}).get("a_skipped"):
+                    b_on_a_skipped.append(rec)
+                else:
+                    b_on_a_active.append(rec)
+
+    return {
+        "schema": "bagen_v35_ab_v1",
+        "start_date": V35_B_SHADOW_START_DATE,
+        "period": {"from": min(dates) if dates else None, "to": max(dates) if dates else None},
+        "option_a_production": _agg(a_rows),
+        "option_b_shadow": _agg(b_rows),
+        "option_b_on_a_active": _agg(b_on_a_active),
+        "option_b_on_a_skipped": _agg(b_on_a_skipped),
+        "oos_reference_202612": (V35_MODEL or {}).get("oos_audit"),
     }
 
 
@@ -10749,6 +11049,8 @@ def main_settle_only():
                     reverse=True
                 ),
             },
+            "three_way_comparison": compute_three_way_comparison(snapshots),
+            "v35_ab_comparison": compute_v35_ab_comparison(snapshots),
         })
         save_json(OUT, existing)
     print(f"{ENGINE_VERSION} SETTLE-ONLY | attempted={attempted} | "
