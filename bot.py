@@ -575,12 +575,13 @@ JST = timezone(timedelta(hours=9))
 NOW = datetime.now(JST)
 TODAY = NOW.strftime("%Y%m%d")
 TOMORROW = (NOW + timedelta(days=1)).strftime("%Y%m%d")
-ENGINE_VERSION = "BAGEN_34.23_EXPERT"
-MAX_NEW_FORM_FETCHES = 24
+ENGINE_VERSION = "BAGEN_35.0_RESIDUAL_2LINE"
+MAX_NEW_FORM_FETCHES = 48
 FORM_FETCHED_THIS_RUN = 0
 HORSE_FORM_CACHE = {}
+CACHE_FAILURE_TTL_HOURS = 6
 # v34.2: 調教師・騎手の人物データ（馬と同一方式: 14日キャッシュ＋実行あたり上限）
-MAX_NEW_PEOPLE_FETCHES = 24
+MAX_NEW_PEOPLE_FETCHES = 32
 PEOPLE_FETCHED_THIS_RUN = 0
 PEOPLE_CACHE = {}
 # v34.14: 血統キャッシュ（馬IDキー。血統は不変情報なので people_cache と
@@ -607,8 +608,10 @@ PEDIGREE_PREFETCHED_THIS_RUN = 0
 # 再計算しない。ファイルが無ければ特徴量は全て None（従来動作）。
 TIME_STANDARDS_PATH = ROOT / "time_standards.json"
 PEDIGREE_STATS_PATH = ROOT / "pedigree_stats.json"
+V35_MODEL_PATH = ROOT / "v35_model.json"
 TIME_STANDARDS = {}
 PEDIGREE_STATS = {}
+V35_MODEL = {}
 # v34.15: 時計指数の基準フォールバック閾値（設計書 2.2）
 TIME_STD_MIN_N_L1 = 20   # (場,芝ダ,距離) セルの最小標本数
 TIME_STD_MIN_N_L2 = 20   # (場,芝ダ,距離帯) プールの最小標本数
@@ -1851,14 +1854,21 @@ def get_horse_form(row):
     if not hid:
         return {"available": False, "starts": 0, "recent_results": [], "source": "馬ページURL未取得"}
     cached = HORSE_FORM_CACHE.get(hid)
+    prev_valid_form = None
     if isinstance(cached, dict) and cached.get("checked_at"):
+        c_form = cached.get("form", {})
+        if isinstance(c_form, dict) and c_form.get("available"):
+            prev_valid_form = c_form
         try:
             checked = datetime.fromisoformat(cached["checked_at"])
-            if NOW - checked < timedelta(days=14):
-                return cached.get("form", {})
+            ttl = timedelta(days=14) if prev_valid_form else timedelta(hours=CACHE_FAILURE_TTL_HOURS)
+            if NOW - checked < ttl:
+                return c_form
         except Exception:
             pass
     if FORM_FETCHED_THIS_RUN >= MAX_NEW_FORM_FETCHES:
+        if prev_valid_form is not None:
+            return prev_valid_form
         return {"available": False, "starts": 0, "recent_results": [],
                 "source": "無料実行時間保護のため今回の取得上限"}
     FORM_FETCHED_THIS_RUN += 1
@@ -1874,6 +1884,9 @@ def get_horse_form(row):
                 form2 = parse_horse_form_page(page2)
                 if form2.get("available"):
                     form = form2
+    # v35: 一時取得失敗で既存の有効キャッシュを上書き破壊しない
+    if not form.get("available") and prev_valid_form is not None:
+        return prev_valid_form
     HORSE_FORM_CACHE[hid] = {"checked_at": NOW.isoformat(), "form": form}
     return form
 
@@ -2129,6 +2142,21 @@ def load_hybrid_tables():
         except Exception as e:
             warn(f"hybrid テーブル読込失敗 {path.name}: {type(e).__name__}")
     return TIME_STANDARDS, PEDIGREE_STATS
+
+
+def load_v35_model():
+    """v35.0: 3段階Discounted Harville残差モデル（v35_model.json）を読み込む。"""
+    global V35_MODEL
+    try:
+        if V35_MODEL_PATH.exists():
+            value = json.loads(V35_MODEL_PATH.read_text(encoding="utf-8"))
+            if isinstance(value, dict) and value.get("stages"):
+                V35_MODEL = value
+                print(f"[INFO] v35 model loaded: {V35_MODEL_PATH.name} "
+                      f"(version={value.get('model_version')})")
+    except Exception as e:
+        warn(f"v35 モデル読込失敗 {V35_MODEL_PATH.name}: {type(e).__name__}")
+    return V35_MODEL
 
 
 def _time_standard_cell(venue, surface, distance_m):
@@ -2571,14 +2599,21 @@ def get_person_data(kind, pid):
         return empty
     key = f"{kind}:{pid}"
     cached = PEOPLE_CACHE.get(key)
+    prev_valid_data = None
     if isinstance(cached, dict) and cached.get("checked_at"):
+        c_data = cached.get("data", empty)
+        if isinstance(c_data, dict) and c_data.get("available"):
+            prev_valid_data = c_data
         try:
             checked = datetime.fromisoformat(cached["checked_at"])
-            if NOW - checked < timedelta(days=14):
-                return cached.get("data", empty)
+            ttl = timedelta(days=14) if prev_valid_data else timedelta(hours=CACHE_FAILURE_TTL_HOURS)
+            if NOW - checked < ttl:
+                return c_data
         except Exception:
             pass
     if PEOPLE_FETCHED_THIS_RUN >= MAX_NEW_PEOPLE_FETCHES:
+        if prev_valid_data is not None:
+            return prev_valid_data
         return {"available": False, "starts": 0, "wins": 0, "top3": 0,
                 "top3_rate": None, "course_splits": {},
                 "source": "無料実行時間保護のため今回の取得上限"}
@@ -2616,6 +2651,8 @@ def get_person_data(kind, pid):
             "course_splits": course_splits,
             "source": "db.netkeiba 人物・近走一覧（最大30走）",
         }
+    if not data.get("available") and prev_valid_data is not None:
+        return prev_valid_data
     PEOPLE_CACHE[key] = {"checked_at": NOW.isoformat(), "data": data}
     return data
 
@@ -3171,6 +3208,7 @@ def score_runners(runners, surface, venue, going=None, weather=None):
             reasons.append("血統未取得・血統評価なし")
         if h["score_confidence"] < 60:
             reasons.append("取得項目が少なく評価の不確実性が高い")
+    apply_v35_scoring(runners, surface, venue)
     ranked = sorted(runners, key=lambda x: (-x["score"], x["horse_no"]))
     for rank, h in enumerate(ranked, 1):
         h["rank"] = rank
@@ -3181,6 +3219,130 @@ def score_runners(runners, surface, venue, going=None, weather=None):
     # v34.18: 校正確率（Phase 3）を併記する。保存・計測専用。
     attach_calibrated_probabilities(ranked)
     return ranked
+
+
+def apply_v35_scoring(runners, surface, venue):
+    """v35.0: 市場アンカー＋3段階Discounted Harville残差MLを適用する。
+    オッズ取得率85%未満・5頭未満・モデル未ロード時は従来スコアにフォールバックし、
+    v35_active=False を明示する。odds_free_score / form_score は不変。"""
+    for h in runners:
+        h["v35_active"] = False
+        h["v35_win_prob"] = None
+        h["v35_mkt_win_prob"] = None
+        h["v35_boost"] = None
+        h["v35_logit"] = None
+    if not V35_MODEL or not runners or len(runners) < 5:
+        return
+    stages = V35_MODEL.get("stages") or {}
+    if not all(k in stages for k in ("stage1", "stage2", "stage3")):
+        return
+    odds_map = {}
+    for h in runners:
+        o = h.get("odds")
+        if isinstance(o, (int, float)) and o > 0:
+            odds_map[h["horse_no"]] = float(o)
+    if len(odds_map) < max(5, len(runners) * 0.85):
+        return
+    raw_p = {hno: 1.0 / o for hno, o in odds_map.items()}
+    tot_p = sum(raw_p.values())
+    if tot_p <= 0:
+        return
+    mkt_p = {hno: v / tot_p for hno, v in raw_p.items()}
+    outer_venues = set(V35_MODEL.get("outer_bias_venues") or ("園田", "高知", "笠松"))
+    inner_venues = set(V35_MODEL.get("inner_bias_venues") or ("水沢",))
+    comp_w = V35_MODEL.get("composite_weights") or [0.5, 0.3, 0.2]
+    alpha1_mkt = float((V35_MODEL.get("market_baseline") or {}).get("stage1_alpha", 1.077))
+    n_run = len(runners)
+
+    feats = {}
+    for h in runners:
+        hno = h["horse_no"]
+        if hno not in mkt_p:
+            continue
+        form = h.get("past_form") or {}
+        rows = form.get("recent_results") or []
+        fc_ratio = None
+        if rows:
+            fc = [r["first_corner_position"] / r["field_size"] for r in rows[:4]
+                  if r.get("first_corner_position") and r.get("field_size")]
+            if fc:
+                fc_ratio = sum(fc) / len(fc)
+        if fc_ratio is None:
+            fc_ratio = (form.get("style") or {}).get("first_corner_ratio_avg")
+        dist_diff = None
+        cur_dist = h.get("distance_m")
+        if cur_dist and rows and rows[0].get("distance_m"):
+            dist_diff = (cur_dist - rows[0]["distance_m"]) / 400.0
+        post_pos = (hno - 1) / max(1, n_run - 1) - 0.5
+        if venue in outer_venues:
+            ovb = post_pos
+        elif venue in inner_venues:
+            ovb = -post_pos
+        else:
+            ovb = 0.0
+        feats[hno] = {
+            "log_mkt_p": math.log(max(1e-6, mkt_p[hno])),
+            "time_med": h.get("time_index_med"),
+            "last3f_dev": h.get("last3f_dev"),
+            "sire_score": h.get("sire_score"),
+            "fc_ratio": fc_ratio,
+            "dist_short": 1.0 if (dist_diff is not None and dist_diff <= -0.5) else 0.0,
+            "outer_venue_bias": ovb,
+        }
+
+    for fld, inv in (("time_med", False), ("last3f_dev", False),
+                     ("sire_score", False), ("fc_ratio", True)):
+        vals = [f[fld] for f in feats.values() if f[fld] is not None]
+        if len(vals) < 3:
+            for f in feats.values():
+                f[fld + "_z"] = 0.0
+        else:
+            mu = sum(vals) / len(vals)
+            sd = math.sqrt(sum((v - mu) ** 2 for v in vals) / len(vals)) or 1.0
+            for f in feats.values():
+                if f[fld] is None:
+                    f[fld + "_z"] = 0.0
+                else:
+                    z = (f[fld] - mu) / sd
+                    if inv:
+                        z = -z
+                    f[fld + "_z"] = max(-3.0, min(3.0, z))
+
+    s1_map, s2_map, s3_map, m1_map = {}, {}, {}, {}
+    for hno, f in feats.items():
+        for st_key, target in (("stage1", s1_map), ("stage2", s2_map), ("stage3", s3_map)):
+            w = stages[st_key]
+            target[hno] = sum(float(wt) * float(f.get(k, 0.0)) for k, wt in w.items())
+        m1_map[hno] = alpha1_mkt * f["log_mkt_p"]
+
+    mx1 = max(s1_map.values())
+    ex1 = {hno: math.exp(v - mx1) for hno, v in s1_map.items()}
+    z1 = sum(ex1.values())
+    mxm = max(m1_map.values())
+    exm = {hno: math.exp(v - mxm) for hno, v in m1_map.items()}
+    zm = sum(exm.values())
+
+    for h in runners:
+        hno = h["horse_no"]
+        if hno not in feats:
+            continue
+        p1 = ex1[hno] / z1
+        pm1 = exm[hno] / zm
+        boost = p1 / max(1e-6, pm1)
+        comp = (comp_w[0] * s1_map[hno]
+                + comp_w[1] * s2_map[hno]
+                + comp_w[2] * s3_map[hno])
+        h["v35_active"] = True
+        h["v35_win_prob"] = round(p1, 5)
+        h["v35_mkt_win_prob"] = round(pm1, 5)
+        h["v35_boost"] = round(boost, 4)
+        h["v35_logit"] = round(comp, 4)
+        h["score"] = round(25.0 + 4.0 * comp, 2)
+        reasons = h.setdefault("reasons", [])
+        if boost >= 1.02:
+            reasons.append(f"v35残差ML評価プラス（ブースト{boost:.3f}倍・時計/血統/距離短縮/枠補正）")
+        elif boost <= 0.97:
+            reasons.append(f"v35残差ML評価やや割引（ブースト{boost:.3f}倍）")
 
 
 def select_outsiders(ranked):
@@ -3634,6 +3796,133 @@ def build_tickets(ranked, outsiders, verified, kind=None, surface=None):
     return [ticket]
 
 
+def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=None):
+    """v35.0: Phase 1（止血見送り）＋ Phase 2（2ライン買い目）本番生成。
+    - Line1 安定ライン（強本命・単複）: 軸オッズ 1.1〜1.6倍 & 12頭以下 & v35ブースト>=1.00
+      → 単勝500円 + 複勝300円（計800円）
+    - Line2 高配当ライン（v35軸3連複6点）: 軸オッズ 1.8〜3.0倍 & 12頭以下 & v35ブースト>=1.02
+      → 3連複 1軸→相手4頭流し 6点×100円（計600円）
+    - 障害・帯広・13頭以上・オッズ未取得・3倍超の大混戦・1.6〜1.8帯・残差裏付け不足は見送り。
+    """
+    import itertools as _it
+    if not verified or len(ranked) < 5:
+        return []
+    policy = (V35_MODEL or {}).get("two_line_policy") or {}
+    l1_cfg = policy.get("line1") or {}
+    l2_cfg = policy.get("line2") or {}
+    excl_surfaces = set(policy.get("excluded_surfaces") or ("障害",))
+    excl_courses = set(policy.get("excluded_courses") or ("帯広",))
+
+    n_run = len(ranked)
+    axis = ranked[0]
+    a = axis["horse_no"]
+    partners = [h["horse_no"] for h in ranked[1:5]]
+    axis_odds = axis.get("odds")
+    axis_boost = axis.get("v35_boost")
+    v35_active = bool(axis.get("v35_active"))
+
+    names = {"win": "単勝", "place": "複勝", "trio": "3連複"}
+
+    def _mk_items(raw_lines):
+        out = []
+        for typ, hs, stake in raw_lines:
+            if len(set(hs)) != len(hs) or not all(isinstance(n, int) and 1 <= n <= 18 for n in hs):
+                continue
+            out.append({
+                "type": typ, "horses": hs, "stake_yen": stake,
+                "label": f"{names[typ]} {'-'.join(map(str, hs))} ({stake}円)",
+            })
+        return out
+
+    skip_flag = None
+    skip_reason = None
+    if surface in excl_surfaces or venue in excl_courses or not surface or surface == "未取得":
+        skip_flag = "v35_excluded_venue_surface"
+        skip_reason = "障害・ばんえい（帯広）・馬場未取得は見送り"
+    elif n_run > int(l2_cfg.get("max_runners", 12)):
+        skip_flag = "v35_runners_gt_12"
+        skip_reason = f"{n_run}頭立て（13頭以上は見送り）"
+    elif not v35_active or axis_odds is None or axis_boost is None:
+        skip_flag = "odds_missing_floor_unverified"
+        skip_reason = "オッズ未取得のためv35残差判定不可（見送り）"
+
+    l1_min_o = float(l1_cfg.get("min_odds", 1.1))
+    l1_max_o = float(l1_cfg.get("max_odds", 1.6))
+    l1_min_b = float(l1_cfg.get("min_boost", 1.00))
+    l2_min_o = float(l2_cfg.get("min_odds", 1.8))
+    l2_max_o = float(l2_cfg.get("max_odds", 3.0))
+    l2_min_b = float(l2_cfg.get("min_boost", 1.02))
+
+    # Determine Line 1 / Line 2 / Skip
+    v35_line = "SKIP"
+    pattern = "SKIP"
+    label = "v35 見送り（参考買い目のみ）"
+    items = []
+    if skip_flag is None:
+        if l1_min_o <= axis_odds <= l1_max_o:
+            if axis_boost >= l1_min_b:
+                v35_line = "L1"
+                pattern = "L1"
+                label = l1_cfg.get("name") or "Line1 安定ライン（強本命・単複）"
+                w_st = int(l1_cfg.get("win_stake_yen", 500))
+                p_st = int(l1_cfg.get("place_stake_yen", 300))
+                items = _mk_items([("win", [a], w_st), ("place", [a], p_st)])
+            else:
+                skip_flag = "v35_no_residual_edge"
+                skip_reason = f"強本命帯だがv35残差ブースト不足（{axis_boost:.3f} < {l1_min_b:.2f}）"
+        elif l2_min_o <= axis_odds < l2_max_o:
+            if axis_boost >= l2_min_b:
+                v35_line = "L2"
+                pattern = "L2"
+                label = l2_cfg.get("name") or "Line2 高配当ライン（v35軸3連複6点）"
+                u_st = int(l2_cfg.get("unit_stake_yen", 100))
+                raw_trio = [("trio", sorted([a, x, y]), u_st)
+                            for x, y in _it.combinations(partners, 2)]
+                items = _mk_items(raw_trio)
+            else:
+                skip_flag = "v35_no_residual_edge"
+                skip_reason = f"v35残差ブースト不足（{axis_boost:.3f} < {l2_min_b:.2f}）"
+        elif axis_odds < l1_min_o:
+            skip_flag = "v35_too_short_odds"
+            skip_reason = f"単勝{axis_odds:.1f}倍は配当妙味不足（見送り）"
+        elif l1_max_o < axis_odds < l2_min_o:
+            skip_flag = "v35_deadzone_odds"
+            skip_reason = f"軸オッズ{axis_odds:.1f}倍（1.6〜1.8倍の谷間帯は見送り）"
+        else:
+            skip_flag = "v35_chaos_odds"
+            skip_reason = f"軸オッズ{axis_odds:.1f}倍（3.0倍以上の混戦は見送り）"
+
+    if not items:
+        # 参考表示用の最小買い目（skip_flag が立つため公式購入・精算からは除外）
+        items = _mk_items([("trio", sorted([a, partners[0], partners[1]]), 100)])
+
+    cost = sum(x["stake_yen"] for x in items)
+    if v35_line == "L1":
+        note = (f"v35 Line1（安定ライン）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
+                f"v35ブースト{axis_boost:.3f}倍。単勝＋複勝で的中率と日次安定を重視。")
+    elif v35_line == "L2":
+        note = (f"v35 Line2（高配当ライン）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
+                f"v35ブースト{axis_boost:.3f}倍。v35上位5頭の3連複1軸流し6点。")
+    else:
+        note = f"v35見送り（{skip_reason}）。買わないレースとして記録。"
+
+    ticket = {
+        "pattern_type": pattern,
+        "pattern": label,
+        "v35_line": v35_line,
+        "v35_axis_boost": axis_boost,
+        "cost_yen": cost,
+        "lines": [x["label"] for x in items],
+        "line_items": items,
+        "note": note,
+        "guard_version": "BAGEN_V35_2LINE_20261231",
+        "floor_met": skip_flag is None,
+        "skip_flag": skip_flag,
+        "skip_reason": skip_reason,
+    }
+    return [ticket]
+
+
 
 def build_floor_tilt_shadow(ranked, tickets, kind):
     """2026-12-20 オーナー指示: トリガミ解決（フロア確保＋本線傾斜）shadow。
@@ -3837,12 +4126,15 @@ def _strict_gap_axis(race):
 
 def _strict_eligible(race):
     gap, axis = _strict_gap_axis(race)
-    if gap is None or gap < 1:
-        return False, gap, axis
     if race.get("bet_eligible") is False:
         return False, gap, axis
     tk = ((race.get("tickets") or [{}])[0] or {}) if race.get("tickets") else {}
     if tk.get("skip_flag") or tk.get("floor_met") is False:
+        return False, gap, axis
+    # v35 2-line レース（L1/L2）は残差ブースト判定を通過しているためそのまま厳選候補
+    if tk.get("v35_line") in ("L1", "L2"):
+        return True, (gap if gap is not None else 0.0), axis
+    if gap is None or gap < 1:
         return False, gap, axis
     return True, gap, axis
 
@@ -3851,17 +4143,31 @@ def _select_strict_entries(races):
     for r in races or []:
         ok, gap, axis = _strict_eligible(r)
         if ok:
-            cand.append((gap, r, axis))
-    # スコア差順。同点は発走時刻・場・レース番号・IDで決定的に並べる
-    cand.sort(key=lambda x: (-x[0], str(x[1].get("post_time") or ""),
-                             str(x[1].get("course") or ""),
-                             x[1].get("race_no") or 0, str(x[1].get("id") or "")))
+            tk = ((r.get("tickets") or [{}])[0] or {}) if r.get("tickets") else {}
+            boost = tk.get("v35_axis_boost")
+            if boost is None and isinstance(axis, dict):
+                boost = axis.get("v35_boost")
+            v35_line = tk.get("v35_line") or ""
+            # v35は残差ブースト順（同点はL2高配当→L1安定→スコア差順）
+            sort_key = (
+                1 if v35_line in ("L1", "L2") else 0,
+                float(boost) if boost is not None else 0.0,
+                1 if v35_line == "L2" else 0,
+                float(gap or 0.0),
+            )
+            cand.append((sort_key, gap or 0.0, r, axis, v35_line, boost))
+    cand.sort(key=lambda x: (-x[0][0], -x[0][1], -x[0][2], -x[0][3],
+                             str(x[2].get("post_time") or ""),
+                             str(x[2].get("course") or ""),
+                             x[2].get("race_no") or 0, str(x[2].get("id") or "")))
     out = []
-    for gap, r, axis in cand[:STRICT_FIXED_MAX]:
+    for _sk, gap, r, axis, v35_line, boost in cand[:STRICT_FIXED_MAX]:
         out.append({
             "race_id": str(r.get("id")),
             "course": r.get("course"), "race_no": r.get("race_no"),
             "name": r.get("name"), "post_time": r.get("post_time"),
+            "v35_line": v35_line or None,
+            "v35_boost_at_fix": round(float(boost), 4) if boost is not None else None,
             "gap_at_fix": round(gap, 4),
             "axis_horse_no": (axis or {}).get("horse_no"),
             "axis_name": (axis or {}).get("name") or (axis or {}).get("horse"),
@@ -3906,11 +4212,11 @@ def apply_strict_fixed(history, today_races, tomorrow_races=None):
                 entry = {
                     "date": today_iso,
                     "fixed_at": NOW.isoformat(),
-                    "rule": "P2 A スコア差>=1・買うレース（ゲート内・見送りなし）・スコア差順・最大6",
+                    "rule": "v35 2ライン（L2高配当3連複6点 / L1安定単複）・残差ブースト順・最大6",
                     "race_ids": [e["race_id"] for e in entries],
                     "races": entries,
                     "pool_races": len(races_today),
-                    "note": "朝固定・日中は再選別しない。表示・選別のみでモデル・軸・本番買い目は不変。",
+                    "note": "朝固定・日中は再選別しない。",
                 }
                 store[today_iso] = entry
         # 古い固定記録は90日分だけ保持
@@ -4656,24 +4962,9 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     surface_status = "取得" if surface else "未取得"
     for h in runners:
         h["distance_m"] = distance
-    ranked = score_runners(runners, surface, venue, going or None, weather or None)
-    outsiders, longshots, form_outsiders, candidate_mode = select_outsiders(ranked)
-    count = len(runners)
-    verified = (
-        count >= 5 and diag["table_found"]
-        and len({h["horse_no"] for h in runners}) == count
-        and not diag["duplicate_numbers"]
-        and diag.get("valid_rows", 0) == count
-    )
-    if not verified:
-        warn(f"{rid}: 出走頭数検証未通過 ({count}頭)")
-    tickets = build_tickets(ranked, outsiders, verified,
-                            kind=kind, surface=surface)
-    # v34.6: 中央は選定（スコア・穴・買い目）が全て完了した後に JRA公式
-    # オッズを格納する。選定ロジックへは一切渡らない（ユーザーの二本立て
-    # 方針）。格納後に odds_count 等を再計算し、odds_coverage / 信頼度 /
-    # グレード / bet_eligible ゲート / post_odds 集計が公式オッズで
-    # 機能するようにする。
+    # v35.0: 中央も発走前JRA公式オッズを先に格納し、市場アンカー＋残差MLを
+    # 地方・中央共通の品質で適用する（odds_free_score / odds_free_rank は
+    # 従来どおりオッズ完全非依存で算出・保持する）。
     if kind == "中央":
         jra_odds_diag = enrich_odds_from_jra_official(
             runners, rid, date_iso.replace("-", ""))
@@ -4688,11 +4979,19 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
             else ("一部取得" if odds_count else "未取得"))
         diag["popularity_count"] = sum(
             1 for h in runners if h.get("popularity") is not None)
-        # 2026-12-27 最強版ガード配線: 中央はオッズ格納前生成のため
-        # 従来トリガミガードが無効だった。順位・軸・相手選定は変えず、
-        # オッズ格納後に買い目配分だけを再生成してフロア検証を通す。
-        tickets = build_tickets(ranked, outsiders, verified,
-                                kind=kind, surface=surface)
+    ranked = score_runners(runners, surface, venue, going or None, weather or None)
+    outsiders, longshots, form_outsiders, candidate_mode = select_outsiders(ranked)
+    count = len(runners)
+    verified = (
+        count >= 5 and diag["table_found"]
+        and len({h["horse_no"] for h in runners}) == count
+        and not diag["duplicate_numbers"]
+        and diag.get("valid_rows", 0) == count
+    )
+    if not verified:
+        warn(f"{rid}: 出走頭数検証未通過 ({count}頭)")
+    tickets = build_v35_two_line_tickets(
+        ranked, verified, kind=kind, surface=surface, venue=venue)
     finished = False
     if post and not is_tomorrow:
         try:
@@ -4745,7 +5044,12 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
         reasons.append("本命の推定期待値が高い")
     if pace_clear:
         reasons.append("展開の読みが立つ（単騎逃げまたは逃げ型多数）")
-    if (race_confidence >= 75 and verified and odds_coverage >= 0.8
+    _v35_line = tickets[0].get("v35_line") if tickets else None
+    if _v35_line == "L2":
+        race_grade = "注目レース"
+    elif _v35_line == "L1":
+        race_grade = "注目レース"
+    elif (race_confidence >= 75 and verified and odds_coverage >= 0.8
             and form_coverage >= 0.5 and odds_free_top3 >= 2
             and (top1_ev_pct is None or top1_ev_pct >= 90)):
         race_grade = "超おすすめ"
@@ -4755,19 +5059,19 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
         race_grade = "データ不足・様子見"
     recommended = bool(
         verified and len(ranked) >= 5
-        and (rno == 11
+        and (_v35_line in ("L1", "L2")
+             or rno == 11
              or (candidate_mode == "odds_based" and (len(outsiders) >= 2 or len(longshots) >= 1))
              or (candidate_mode == "heuristic_no_odds" and len(outsiders) >= 3)))
-    # v34.5: ベット対象ゲートは最終生成時点の値（この生成の grade/coverage/
-    # 頭数/confidence）で判定する。表示・買い目生成には影響しない。
-    bet_eligible, gate_reasons = evaluate_bet_gate(
-        race_grade, odds_coverage, count, race_confidence)
-    # 2026-12-27 最強版ガード: 最低払戻フロアを推定で保証できない
-    # レースは見送り（本精算対象外）。表示買い目は記録として残す。
-    _guard_skip = tickets[0].get("skip_flag") if tickets else None
-    if _guard_skip:
+    # v35.0: 2ライン判定（L1/L2）が通過したレースのみ公式ベット対象とする
+    _guard_skip = tickets[0].get("skip_flag") if tickets else "v35_no_tickets"
+    _guard_reason = tickets[0].get("skip_reason") if tickets else "買い目未生成"
+    if _v35_line in ("L1", "L2") and not _guard_skip and verified:
+        bet_eligible = True
+        gate_reasons = []
+    else:
         bet_eligible = False
-        gate_reasons = list(gate_reasons) + [f"最強版ガード見送り:{_guard_skip}"]
+        gate_reasons = [f"v35見送り:{_guard_reason or _guard_skip}"]
     # v34.7: 「超おすすめ」は追加条件（ゲート通過・信頼度90台・9〜12頭）を
     # 全て満たす場合に限る。満たさなければ「注目レース」に落とす。
     # ゲートは「データ不足・様子見」判定でのみ grade を見るため、この降格で
@@ -5538,10 +5842,21 @@ def update_snapshot(snapshots, race):
         "settled_lines": race.get("settled_lines") or old.get("settled_lines") or [],
         "result_finishes": race.get("result_finishes", []),
         "updated_at": NOW.isoformat(),
-        "frozen_prediction": old.get("frozen_prediction") or {
+        "frozen_prediction": (
+            old.get("frozen_prediction")
+            if (old.get("frozen_prediction") and not (
+                not race.get("settlement_complete")
+                and snap_odds_coverage is not None and snap_odds_coverage >= 0.85
+                and ((old.get("frozen_prediction") or {}).get("tickets") or {}).get("skip_flag")
+                == "odds_missing_floor_unverified"
+            ))
+            else {
             "top5": [
                 {"horse_no": h.get("horse_no"), "name": h.get("name"),
                  "score": h.get("score"), "odds": h.get("odds"), "rank": h.get("rank"),
+                 "v35_win_prob": h.get("v35_win_prob"),
+                 "v35_mkt_win_prob": h.get("v35_mkt_win_prob"),
+                 "v35_boost": h.get("v35_boost"),
                  # v34.14: 馬IDと血統を前方保存する（将来の馬単位検証の鍵。
                  # 未解決の馬は None のまま＝未取得を明示する）
                  "horse_id": h.get("horse_id"),
@@ -5574,6 +5889,10 @@ def update_snapshot(snapshots, race):
                 {"horse_no": h.get("horse_no"), "name": h.get("name"),
                  "horse_id": h.get("horse_id"),
                  "rank": h.get("rank"), "score": h.get("score"),
+                 "v35_active": h.get("v35_active"),
+                 "v35_win_prob": h.get("v35_win_prob"),
+                 "v35_mkt_win_prob": h.get("v35_mkt_win_prob"),
+                 "v35_boost": h.get("v35_boost"),
                  # v34.18: クラス（格）も全頭分を残す（34.17 は top5 のみ）
                  "today_class_rank": h.get("today_class_rank"),
                  "class_drop": h.get("class_drop"),
@@ -5602,7 +5921,7 @@ def update_snapshot(snapshots, race):
             ],
             # v34.18: 展開予測の事前記録（計測専用）
             "pace_shadow": _pace_shadow,
-        },
+        }),
         "last_odds": {str(h.get("horse_no")): h.get("odds") for h in race.get("horses", [])},
         # v34.5: 最終生成スナップショット（grade/confidence は上の既存キーで
         # 最終値が入る。ここでは coverage・頭数・ゲート・post_odds を追加保存）
@@ -9779,6 +10098,7 @@ def main():
     # v34.15: hybrid 特徴量の基準テーブル（時計指数・血統スコア）を読み込む。
     # 無ければ特徴量は全て None になり従来動作と同一になる
     load_hybrid_tables()
+    load_v35_model()
     VENUE_FRAME_BIAS = compute_frame_bias(snapshots)
     # v34.9: 馬番オカルト指数と場×時間帯傾向を履歴から算出する
     # （表示・別枠集計専用。parse_race が occult_pick の判定にだけ使う）

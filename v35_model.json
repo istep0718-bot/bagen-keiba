@@ -1,0 +1,103 @@
+{
+  "model_version": "BAGEN_V35_DH_RESIDUAL_20261231",
+  "built_at": "2026-12-31T22:38:11.617761+09:00",
+  "train_period": {
+    "from": "2026-11-10",
+    "to": "2026-12-31",
+    "races": 2331
+  },
+  "features": [
+    "log_mkt_p",
+    "time_med_z",
+    "last3f_dev_z",
+    "sire_score_z",
+    "dist_short",
+    "outer_venue_bias",
+    "fc_ratio_z"
+  ],
+  "outer_bias_venues": [
+    "園田",
+    "高知",
+    "笠松"
+  ],
+  "inner_bias_venues": [
+    "水沢"
+  ],
+  "composite_weights": [
+    0.5,
+    0.3,
+    0.2
+  ],
+  "stages": {
+    "stage1": {
+      "log_mkt_p": 1.076477,
+      "time_med_z": 0.069985,
+      "last3f_dev_z": -0.013859,
+      "sire_score_z": 0.027856,
+      "dist_short": 0.087689,
+      "outer_venue_bias": 0.077944,
+      "fc_ratio_z": -0.08489
+    },
+    "stage2": {
+      "log_mkt_p": 0.826236,
+      "time_med_z": -0.053945,
+      "last3f_dev_z": 0.026477,
+      "sire_score_z": 0.019804,
+      "dist_short": -0.031462,
+      "outer_venue_bias": 0.108232,
+      "fc_ratio_z": 0.013511
+    },
+    "stage3": {
+      "log_mkt_p": 0.653767,
+      "time_med_z": -0.017778,
+      "last3f_dev_z": 0.039777,
+      "sire_score_z": 0.000658,
+      "dist_short": -0.029895,
+      "outer_venue_bias": 0.131348,
+      "fc_ratio_z": -0.047135
+    }
+  },
+  "market_baseline": {
+    "stage1_alpha": 1.077477,
+    "stage2_alpha": 0.824405,
+    "stage3_alpha": 0.651755
+  },
+  "two_line_policy": {
+    "line1": {
+      "name": "Line1 安定ライン（強本命・単複）",
+      "min_odds": 1.1,
+      "max_odds": 1.6,
+      "max_runners": 12,
+      "min_boost": 1.0,
+      "win_stake_yen": 500,
+      "place_stake_yen": 300
+    },
+    "line2": {
+      "name": "Line2 高配当ライン（v35軸3連複6点）",
+      "min_odds": 1.8,
+      "max_odds": 3.0,
+      "max_runners": 12,
+      "min_boost": 1.02,
+      "partners": 4,
+      "unit_stake_yen": 100
+    },
+    "excluded_surfaces": [
+      "障害"
+    ],
+    "excluded_courses": [
+      "帯広"
+    ]
+  },
+  "oos_audit": {
+    "split_date": "2026-12-09",
+    "train_races": 1215,
+    "oos_races": 1116,
+    "line2_p1_roi_pct": 97.5,
+    "line2_oos_roi_pct": 96.9,
+    "line2_oos_hit_pct": 50.0,
+    "line2_oos_ex_top3_roi_pct": 81.3,
+    "line2_oos_winning_days": "12/23 (52.2%)",
+    "line1_oos_win_hit_pct": 60.5,
+    "line1_oos_win_roi_pct": 80.1
+  }
+}
