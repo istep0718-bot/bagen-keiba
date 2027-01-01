@@ -574,8 +574,8 @@ def evaluate_oos(te_races, ws, wm, pure_weights, feats):
             if ptop["hno"] in fin:
                 pure_hf_t3 += 1
 
-        # Line1 (1.3-1.6 Win only 500) & Line2 (A & B shadow)
-        if r["n_run"] <= 12 and r["course"] != "帯広":
+        # Line1 (1.3-1.6 Win only 500) & Line2 (A & B shadow), excluding 中央_芝 (shadow-only)
+        if r["n_run"] <= 12 and r["course"] != "帯広" and r["seg"] != "中央_芝":
             s1 = {h["hno"]: sum(ws[0][k] * h[f] for k, f in enumerate(feats)) for h in r["horses"]}
             s2 = {h["hno"]: sum(ws[1][k] * h[f] for k, f in enumerate(feats)) for h in r["horses"]}
             s3 = {h["hno"]: sum(ws[2][k] * h[f] for k, f in enumerate(feats)) for h in r["horses"]}
@@ -774,6 +774,7 @@ def main():
             },
             "excluded_surfaces": ["障害"],
             "excluded_courses": ["帯広"],
+            "excluded_segments": ["中央_芝"],
         },
         "oos_audit": {
             "split_date": split_date,

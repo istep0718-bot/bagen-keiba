@@ -548,6 +548,21 @@ ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 </table></div>
 <p class="small" id="uraPureValNote" style="margin-top:8px"></p>
 </div>
+
+<div class="sectionhead"><h2>⑨ 中央競馬（JRA）専用シャドウ ＆ 中央芝・本番除外監視</h2><span class="small" id="uraJraHead">中央ダート多頭数Boost単複・3連複10点／中央芝シャドウ継続監視</span></div>
+<div class="panel">
+<h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">中央ダート v36 Boost単勝・複勝（全頭数・13〜18頭含む／ブースト&gt;=1.05 × 2〜12倍）</h3>
+<div class="tablewrap"><table class="uratable" style="min-width:0">
+<thead><tr><th>買い方（各100円フラット）</th><th style="text-align:right">対象頭数</th><th style="text-align:right">的中数</th><th style="text-align:right">的中率</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th></tr></thead>
+<tbody id="uraJraPickBody"></tbody>
+</table></div>
+<h3 style="margin:16px 0 6px;color:#ecd28e;letter-spacing:1px">中央 3連複10点（全頭数）＆ 本番除外した中央芝の継続監視</h3>
+<div class="tablewrap"><table class="uratable" style="min-width:0">
+<thead><tr><th>系統</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">トリガミ</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
+<tbody id="uraJraRaceBody"></tbody>
+</table></div>
+<p class="small" id="uraJraNote" style="margin-top:8px"></p>
+</div>
 </section>
 
 <section data-panel="quality" style="display:none">
@@ -730,11 +745,17 @@ function skipInfo(r) {
       '／EV推定 ' + yenS(t.ev_yen_est) + '。';
   } else if (flag === 'odds_missing_floor_unverified') {
     label = '⛔ 見送り（オッズ欠測）';
-    reason = 'オッズ未取得で最低払戻を検証できないため買わない。' +
-      '最低利益・トリガミ確率：算出不可（推測で埋めない）。';
+    reason = t.skip_reason || ('オッズ未取得で最低払戻を検証できないため買わない。' +
+      '最低利益・トリガミ確率：算出不可（推測で埋めない）。');
+  } else if (flag === 'v36_jra_turf_shadow_only') {
+    label = '⛔ 見送り（中央芝シャドウ専用）';
+    reason = t.skip_reason || '中央芝は市場効率が高く残差優位未確認のため本番見送り（裏シャドウで継続監視）。';
+  } else if (flag && (String(flag).startsWith('v35_') || String(flag).startsWith('v36_'))) {
+    label = '⛔ 見送り（v36条件外）';
+    reason = t.skip_reason || ('v36ルール条件外のため買わない（' + flag + '）。');
   } else {
     label = '⛔ 見送り（ゲート外）';
-    reason = '本精算対象外。理由：' + ((r.gate_reasons || []).join('・') || 'ゲート条件未達') + '。';
+    reason = t.skip_reason || ('本精算対象外。理由：' + ((r.gate_reasons || []).join('・') || 'ゲート条件未達') + '。');
   }
   const other = (r.gate_reasons || []).filter(g => !String(g).startsWith('最強版ガード見送り'));
   if (flag && other.length) reason += ' その他ゲート：' + other.join('・') + '。';
@@ -755,17 +776,19 @@ function renderSkipSummary() {
   if (!el || !DATA) return;
   const pool = [...(DATA.races || []), ...(DATA.tomorrow_races || [])];
   const infos = pool.map(r => ({ r, s: skipInfo(r) })).filter(x => x.s);
+  const isV36 = f => f && (String(f).startsWith('v35_') || String(f).startsWith('v36_'));
+  const v36 = infos.filter(x => isV36(x.s.flag));
   const floor = infos.filter(x => x.s.flag === 'floor_unmet_skip');
   const odds = infos.filter(x => x.s.flag === 'odds_missing_floor_unverified');
-  const gate = infos.filter(x => !x.s.flag);
+  const gate = infos.filter(x => !x.s.flag || (!isV36(x.s.flag) && x.s.flag !== 'floor_unmet_skip' && x.s.flag !== 'odds_missing_floor_unverified'));
   const line = x => '<div class="small">⛔ ' + esc(x.r.date || '') + ' ' + esc(x.r.course || '') + ' ' +
     esc(x.r.race_no ?? '—') + 'R ' + esc(x.r.name || '') + ' ― ' + esc(x.s.label.replace('⛔ 見送り', '')) +
     '：' + esc(x.s.reason) + '</div>';
   el.innerHTML = '<div class="block"><div class="blocktitle">⛔ 見送りレース一覧（買わないレースと理由）</div>' +
     '<div class="small">全' + pool.length + 'R中、買う ' + (pool.length - infos.length) + 'R／見送り ' + infos.length +
-    'R（フロア未達 ' + floor.length + 'R・オッズ欠測 ' + odds.length + 'R・その他ゲート外 ' + gate.length + 'R）。' +
+    'R（v36条件外・中央芝除外含む ' + v36.length + 'R・フロア未達 ' + floor.length + 'R・オッズ欠測 ' + odds.length + 'R・その他ゲート外 ' + gate.length + 'R）。' +
     '見送りレースの買い目は記録用表示で、本精算には含まれません。</div>' +
-    floor.map(line).join('') + odds.map(line).join('') +
+    v36.map(line).join('') + floor.map(line).join('') + odds.map(line).join('') +
     (gate.length ? '<div class="small">その他ゲート外 ' + gate.length + 'R の理由は各レースカードに記載。</div>' : '') +
     '</div>';
 }
@@ -1653,6 +1676,46 @@ function renderUra() {
     '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td></tr>'
   ).join(''));
   uraSetText('uraPureValNote', 'オッズ・人気を100%使わない純粋MLが上位評価したのに市場4人気以下（4〜25倍）に放置された穴馬を単勝・複勝・ワイドで自動計測（複勝・ワイドは公式払戻が保存されるv36以降で厳密精算）。');
+
+  /* ⑨ 中央競馬（JRA）専用シャドウ ＆ 中央芝・本番除外監視 */
+  const jra = lab.jra_shadow_lab || {};
+  const jObs = jra.observed_races || {};
+  uraSetText('uraJraHead', '中央確定観測: ダート ' + num(jObs.dirt_races || 0) + 'R ／ 芝 ' + num(jObs.turf_races || 0) + 'R（v35/v36以降）');
+  const jraPickRows = [
+    ['中央ダート Boost単勝 100円（全頭数・13〜18頭含む）', jra.dirt_boost_win_100 || {}],
+    ['中央ダート 多頭数13頭以上・Boost単勝 100円（非重複補完）', jra.dirt_boost_win_gt12_100 || {}],
+    ['中央ダート Boost複勝 100円（公式払戻・3着内監視）', jra.dirt_boost_place_100 || {}]
+  ];
+  uraSetHtml('uraJraPickBody', jraPickRows.map(([name, m]) =>
+    '<tr><td class="sysname">' + esc(name) + '</td>' +
+    '<td style="text-align:right">' + num(m.picks || 0) + '頭</td>' +
+    '<td style="text-align:right">' + num(m.hits || 0) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.hit_pct) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.stake_yen) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.return_yen) + '</td>' +
+    uraProfitCell(m.profit_yen) +
+    '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td></tr>'
+  ).join(''));
+  const jraRaceRows = [
+    ['中央ダート 1軸→相手5頭 3連複10点（全頭数・1.8〜4.0倍）', jra.dirt_trio10 || {}],
+    ['中央ダート 13頭以上・3連複10点（多頭数専用）', jra.dirt_trio10_gt12 || {}],
+    ['中央芝 1軸→相手5頭 3連複10点（対照群）', jra.turf_trio10 || {}],
+    ['中央芝 本番除外分（Line1相当・1.3〜1.6単勝500円）', jra.turf_prod_equiv_l1 || {}],
+    ['中央芝 本番除外分（Line2案A相当・3連複6点600円）', jra.turf_prod_equiv_l2a || {}],
+    ['中央芝 本番除外分 合計（Line1＋Line2案A）', jra.turf_prod_equiv_combined || {}]
+  ];
+  uraSetHtml('uraJraRaceBody', jraRaceRows.map(([name, m]) =>
+    '<tr><td class="sysname">' + esc(name) + '</td>' +
+    '<td style="text-align:right">' + num(m.races || 0) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.hit_pct) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.trigami_pct) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.stake_yen) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.return_yen) + '</td>' +
+    uraProfitCell(m.profit_yen) +
+    '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
+    '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
+  ).join(''));
+  uraSetText('uraJraNote', 'v36.1より中央芝は市場効率が高く残差優位未確認（2-Fold OOS TrioLL +0.00013）のため本番除外→裏シャドウ監視専用化。一方、中央ダートは2-Fold OOSで強い残差優位を確認済み（Boost単勝>=1.05×2〜12倍: P1 120.0% / P2 114.6% / 計89頭 117.8%、13頭以上 121.4%、13頭以上3連複10点 102.0%）。中央開催日から自動で前方計測を開始。');
 }
 
 /* ===== レース検索 ===== */

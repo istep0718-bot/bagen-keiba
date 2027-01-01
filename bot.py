@@ -575,7 +575,7 @@ JST = timezone(timedelta(hours=9))
 NOW = datetime.now(JST)
 TODAY = NOW.strftime("%Y%m%d")
 TOMORROW = (NOW + timedelta(days=1)).strftime("%Y%m%d")
-ENGINE_VERSION = "BAGEN_36.0_SELFDB_DRIFT_L1WIN"
+ENGINE_VERSION = "BAGEN_36.1_JRA_GUARD_SHADOW"
 V35_B_SHADOW_START_DATE = "2026-12-31"
 MAX_NEW_FORM_FETCHES = 48
 FORM_FETCHED_THIS_RUN = 0
@@ -4507,13 +4507,13 @@ def _estimate_trio_odds_dh(ranked, combos, payout_rate=0.75):
 
 
 def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=None):
-    """v35.1: Phase 1（止血見送り）＋ Phase 2（2ライン買い目）＋ 案A（ガチガチ戦見送り）本番生成。
-    - Line1 安定ライン（強本命・単複）: 軸オッズ 1.1〜1.6倍 & 12頭以下 & v35ブースト>=1.00
-      → 単勝500円 + 複勝300円（計800円）
-    - Line2 高配当ライン（v35軸3連複6点・案A適用）: 軸オッズ 1.8〜3.0倍 & 12頭以下 & v35ブースト>=1.02
+    """v36.1: Phase 1（止血見送り＋中央芝シャドウ専用化）＋ Phase 2（2ライン買い目）＋ 案A（ガチガチ戦見送り）本番生成。
+    - Line1 安定ライン（強本命・単勝のみ）: 軸オッズ 1.3〜1.6倍 & 12頭以下 & v36ブースト>=1.00
+      → 単勝500円（1.1〜1.2倍の超薄利および複勝トリガミを排除）
+    - Line2 高配当ライン（v36軸3連複6点・案A適用）: 軸オッズ 1.8〜3.0倍 & 12頭以下 & v36ブースト>=1.02
       & 6点中の最安推定オッズ >= 4.0倍（案A: 本線推定<4.0倍のガチガチ戦は丸ごとSKIP）
       → 3連複 1軸→相手4頭流し 6点×100円（計600円）
-    - 障害・帯広・13頭以上・オッズ未取得・3倍超の大混戦・1.6〜1.8帯・残差裏付け不足・ガチガチ戦は見送り。
+    - 障害・帯広・中央芝（裏シャドウ専用）・13頭以上・オッズ未取得・3倍超の大混戦・1.6〜1.8帯・残差裏付け不足・ガチガチ戦は見送り。
     """
     import itertools as _it
     if not verified or len(ranked) < 5:
@@ -4523,6 +4523,8 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
     l2_cfg = policy.get("line2") or {}
     excl_surfaces = set(policy.get("excluded_surfaces") or ("障害",))
     excl_courses = set(policy.get("excluded_courses") or ("帯広",))
+    excl_segments = set(policy.get("excluded_segments") or ("中央_芝",))
+    seg_key = f"{kind}_{surface}" if (kind and surface) else ""
 
     n_run = len(ranked)
     axis = ranked[0]
@@ -4555,6 +4557,12 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
     if surface in excl_surfaces or venue in excl_courses or not surface or surface == "未取得":
         skip_flag = "v35_excluded_venue_surface"
         skip_reason = "障害・ばんえい（帯広）・馬場未取得は見送り"
+    elif seg_key in excl_segments:
+        skip_flag = "v36_jra_turf_shadow_only" if seg_key == "中央_芝" else "v36_excluded_segment"
+        skip_reason = (
+            "中央芝は市場効率が高く残差優位未確認のため本番見送り（裏シャドウで継続監視）"
+            if seg_key == "中央_芝" else f"{seg_key}は本番見送り対象"
+        )
     elif n_run > int(l2_cfg.get("max_runners", 12)):
         skip_flag = "v35_runners_gt_12"
         skip_reason = f"{n_run}頭立て（13頭以上は見送り）"
@@ -4672,7 +4680,7 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
         "lines": [x["label"] for x in items],
         "line_items": items,
         "note": note,
-        "guard_version": "BAGEN_V36_0_SELFDB_DRIFT_L1WIN",
+        "guard_version": "BAGEN_V36_1_JRA_GUARD_SHADOW",
         "floor_met": skip_flag is None,
         "skip_flag": skip_flag,
         "skip_reason": skip_reason,
@@ -4682,7 +4690,7 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
 
 def build_v35_b_shadow(ranked, verified, kind=None, surface=None, venue=None):
     """v35.1 案Bシャドウ（計測専用・本番不使用）:
-    Line2 基本条件（1.8<=軸<3.0・12頭以下・v35ブースト>=1.02・障害/帯広除外）を通過した
+    Line2 基本条件（1.8<=軸<3.0・12頭以下・v35ブースト>=1.02・障害/帯広/中央芝除外）を通過した
     全レース（案Aでガチガチ見送りされたレースも含む）に対し、
     Discounted Harville 推定配当が 6.0倍未満の買い目だけを除外して残りフラット100円で買う。
     本番の選定・買い目・ゲート・精算には一切影響しない。"""
@@ -4694,7 +4702,9 @@ def build_v35_b_shadow(ranked, verified, kind=None, surface=None, venue=None):
         l2_cfg = policy.get("line2") or {}
         excl_surfaces = set(policy.get("excluded_surfaces") or ("障害",))
         excl_courses = set(policy.get("excluded_courses") or ("帯広",))
-        if surface in excl_surfaces or venue in excl_courses or not surface or surface == "未取得":
+        excl_segments = set(policy.get("excluded_segments") or ("中央_芝",))
+        seg_key = f"{kind}_{surface}" if (kind and surface) else ""
+        if surface in excl_surfaces or venue in excl_courses or seg_key in excl_segments or not surface or surface == "未取得":
             return []
         if len(ranked) > int(l2_cfg.get("max_runners", 12)):
             return []
@@ -11511,7 +11521,7 @@ def compute_v35_ab_comparison(snapshots):
 
 
 def compute_v35_shadow_lab(snapshots):
-    """v36.0 裏モード統合ラボ（前方計測専用・精鋭7計測）:
+    """v36.1 裏モード統合ラボ（前方計測専用・精鋭8計測＋日次グラフ）:
     1. line2_trigami_matrix: 案A本番 / 案B(<6.0) / 案A+B合体 / 案B強化(<7.5) / 案A見送り分での案B
     2. line1_shadow_matrix: Line1本番 / 単勝のみ(1.1-1.6) / 1.3-1.6倍単勝のみ / 旧単複(500+300)比較
     3. pure_disagree_shadow: Line2候補における「オッズ1位 != 馬玄純粋ML1位」vs「一致」
@@ -11519,7 +11529,8 @@ def compute_v35_shadow_lab(snapshots):
     5. venue_surface_matrix: 開催場×馬場別・種別×馬場別のv35/v36本番成績（苦手場の止血監視）
     6. drift_filter_shadow: 案A本番における「嫌われ軸（ドリフト）除外」vs「ドリフト組のみ」比較
     7. pure_value_shadow: 純粋ML乖離穴馬（純粋1-2位×市場4人気以下）の単勝・複勝・ワイド別枠検証
-    8. daily_series: 日次累積損益グラフ用データ"""
+    8. jra_shadow_lab: 中央競馬専用シャドウ（中央ダートBoost単複・3連複10点＆本番除外した中央芝の継続監視）
+    9. daily_series: 日次累積損益グラフ用データ"""
     import itertools as _it
 
     def _agg(rows):
@@ -11611,6 +11622,10 @@ def compute_v35_shadow_lab(snapshots):
     l1_prod, l1_win_only, l1_win_13_16, l1_legacy_wp = [], [], [], []
     disagree_l2, agree_l2 = [], []
     pv_win, pv_place, pv_wide = [], [], []
+    jra_dirt_bw, jra_dirt_bw_gt12, jra_dirt_bp = [], [], []
+    jra_dirt_trio10, jra_dirt_trio10_gt12, jra_turf_trio10 = [], [], []
+    jra_turf_l1, jra_turf_l2a = [], []
+    jra_obs = {"dirt_races": 0, "turf_races": 0}
     clv_axis = {"n": 0, "clv_sum": 0.0, "shortened": 0, "win": 0, "win_ret": 0.0}
     steam_b = {"n": 0, "win": 0, "top3": 0, "win_ret": 0.0}
     drift_b = {"n": 0, "win": 0, "top3": 0, "win_ret": 0.0}
@@ -11850,6 +11865,89 @@ def compute_v35_shadow_lab(snapshots):
                         wd_ret = safe_int(wd_map.get(wkey), 0) if wd_hit else 0
                         pv_wide.append((100, wd_ret))
 
+        # 8) 中央競馬（JRA）専用シャドウ＆中央芝本番除外分の継続監視
+        if s.get("kind") == "中央" and s.get("surface") in ("ダート", "芝") and ah and len(fin) >= 3:
+            surf_jra = s.get("surface")
+            n_run_jra = len(ah)
+            fset_jra = frozenset(fin[:3])
+            w_map_j = psettled.get("win") if isinstance(psettled.get("win"), dict) else None
+            p_map_j = psettled.get("place") if isinstance(psettled.get("place"), dict) else None
+            if surf_jra == "ダート":
+                jra_obs["dirt_races"] += 1
+            else:
+                jra_obs["turf_races"] += 1
+            dates.append(dt)
+
+            # 8a) 中央ダート v36 Boost単勝・複勝（全頭数＆13頭以上別枠, boost>=1.05 & 2.0-12.0倍）
+            if surf_jra == "ダート":
+                for h in ah:
+                    hno = h.get("horse_no")
+                    ho = h.get("odds")
+                    hb = h.get("v35_boost")
+                    if (isinstance(hno, int)
+                            and isinstance(ho, (int, float)) and 2.0 <= ho <= 12.0
+                            and isinstance(hb, (int, float)) and hb >= 1.05):
+                        if hno == fin[0]:
+                            if w_map_j and str(hno) in w_map_j:
+                                w_ret_j = safe_int(w_map_j[str(hno)], 0)
+                            else:
+                                co_j = lo.get(str(hno)) or ho
+                                w_ret_j = int(round(float(co_j) * 100)) if isinstance(co_j, (int, float)) and co_j > 0 else 0
+                        else:
+                            w_ret_j = 0
+                        jra_dirt_bw.append((100, w_ret_j))
+                        if n_run_jra >= 13:
+                            jra_dirt_bw_gt12.append((100, w_ret_j))
+                        if p_map_j:
+                            p_ret_j = safe_int(p_map_j.get(str(hno)), 0) if hno in fset_jra else 0
+                            jra_dirt_bp.append((100, p_ret_j))
+
+            rk_jra = sorted(
+                [h for h in ah if isinstance(h.get("horse_no"), int)],
+                key=lambda h: (h.get("rank") or 999, h.get("horse_no") or 99),
+            )
+            if len(rk_jra) >= 5:
+                ax_j = rk_jra[0]
+                ax_no_j = ax_j.get("horse_no")
+                ax_o_j = ax_j.get("odds")
+                ax_b_j = ax_j.get("v35_boost")
+                # 8b) 中央 1頭軸→相手5頭 3連複10点（全頭数>=6, 軸1.8-4.0倍 & boost>=1.02）
+                if (len(rk_jra) >= 6 and s.get("trio_payout")
+                        and isinstance(ax_o_j, (int, float)) and 1.8 <= ax_o_j <= 4.0
+                        and isinstance(ax_b_j, (int, float)) and ax_b_j >= 1.02):
+                    ps5 = [h["horse_no"] for h in rk_jra[1:6]]
+                    cbs10 = [frozenset((ax_no_j, x, y)) for x, y in _it.combinations(ps5, 2)]
+                    ret10 = int(s["trio_payout"]) if fset_jra in cbs10 else 0
+                    rec10 = (dt, pt, rid, 1000, ret10)
+                    if surf_jra == "ダート":
+                        jra_dirt_trio10.append(rec10)
+                        if n_run_jra >= 13:
+                            jra_dirt_trio10_gt12.append(rec10)
+                    else:
+                        jra_turf_trio10.append(rec10)
+
+                # 8c) 本番除外した中央芝の継続監視（12頭以下・本番相当Line1 / Line2案A）
+                if (surf_jra == "芝" and n_run_jra <= 12
+                        and isinstance(ax_o_j, (int, float)) and isinstance(ax_b_j, (int, float))):
+                    if 1.3 <= ax_o_j <= 1.6 and ax_b_j >= 1.00:
+                        if ax_no_j == fin[0]:
+                            if w_map_j and str(ax_no_j) in w_map_j:
+                                r_tl1 = safe_int(w_map_j[str(ax_no_j)], 0) * 5
+                            else:
+                                co_j = lo.get(str(ax_no_j)) or ax_o_j
+                                r_tl1 = int(round(float(co_j) * 500)) if isinstance(co_j, (int, float)) and co_j > 0 else 0
+                        else:
+                            r_tl1 = 0
+                        jra_turf_l1.append((dt, pt, rid, 500, r_tl1))
+                    elif 1.8 <= ax_o_j < 3.0 and ax_b_j >= 1.02 and s.get("trio_payout"):
+                        ps4 = [h["horse_no"] for h in rk_jra[1:5]]
+                        cbs6 = [sorted([ax_no_j, x, y]) for x, y in _it.combinations(ps4, 2)]
+                        est6 = _estimate_trio_odds_dh(rk_jra, cbs6, payout_rate=0.75)
+                        min_e6 = min(est6.values()) if est6 else None
+                        if min_e6 is None or min_e6 >= 4.0:
+                            r_tl2 = int(s["trio_payout"]) if any(frozenset(cb) == fset_jra for cb in cbs6) else 0
+                            jra_turf_l2a.append((dt, pt, rid, 600, r_tl2))
+
     def _fmt_bucket(mp):
         rows_out = []
         for k, b in mp.items():
@@ -11884,7 +11982,7 @@ def compute_v35_shadow_lab(snapshots):
         *(_daily_cum(l1_win_13_16).keys()),
     })
     return {
-        "schema": "bagen_v36_shadow_lab_v1",
+        "schema": "bagen_v36_shadow_lab_v2",
         "start_date": V35_B_SHADOW_START_DATE,
         "period": {"from": min(dates) if dates else None, "to": max(dates) if dates else None},
         "line2_trigami_matrix": {
@@ -11925,6 +12023,27 @@ def compute_v35_shadow_lab(snapshots):
             "win_100": _agg_picks(pv_win),
             "place_100": _agg_picks(pv_place),
             "wide_axis_value_100": _agg_picks(pv_wide),
+        },
+        "jra_shadow_lab": {
+            "observed_races": jra_obs,
+            "dirt_boost_win_100": _agg_picks(jra_dirt_bw),
+            "dirt_boost_win_gt12_100": _agg_picks(jra_dirt_bw_gt12),
+            "dirt_boost_place_100": _agg_picks(jra_dirt_bp),
+            "dirt_trio10": _agg(jra_dirt_trio10),
+            "dirt_trio10_gt12": _agg(jra_dirt_trio10_gt12),
+            "turf_trio10": _agg(jra_turf_trio10),
+            "turf_prod_equiv_l1": _agg(jra_turf_l1),
+            "turf_prod_equiv_l2a": _agg(jra_turf_l2a),
+            "turf_prod_equiv_combined": _agg(jra_turf_l1 + jra_turf_l2a),
+            "oos_reference": {
+                "dirt_boost_win_p1_roi_pct": 120.0,
+                "dirt_boost_win_p2_roi_pct": 114.6,
+                "dirt_boost_win_all_roi_pct": 117.8,
+                "dirt_boost_win_all_picks": 89,
+                "dirt_boost_win_gt12_roi_pct": 121.4,
+                "dirt_trio10_gt12_roi_pct": 102.0,
+                "turf_trio_ll_diff": 0.00013,
+            },
         },
         "clv_steam_monitor": {
             "boosted_axis": {
