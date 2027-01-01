@@ -6575,6 +6575,28 @@ def settle_trifecta_challenge(patterns, finishes, payouts):
 def update_snapshot(snapshots, race):
     rid = str(race["id"])
     old = snapshots.get(rid, {})
+    # v36.0: 既に精算完了（払戻確認済み）のスナップショットは、同日後半の再実行や
+    # エンジン更新で上書き破壊しない（payouts_settled の未保存補完のみ許可）。
+    if old.get("settlement_complete") is True and old.get("payout_confirmed", True):
+        if race.get("payouts_settled") and not old.get("payouts_settled"):
+            old["payouts_settled"] = race["payouts_settled"]
+            snapshots[rid] = old
+        fp_tk = (old.get("frozen_prediction") or {}).get("tickets")
+        if isinstance(fp_tk, dict) and fp_tk:
+            race["tickets"] = [fp_tk]
+        race["bet_eligible"] = old.get("bet_eligible")
+        race["gate_reasons"] = old.get("gate_reasons") or []
+        race["race_cost"] = safe_int(old.get("cost"), 0)
+        race["all_bet_return"] = old.get("all_bet_return")
+        race["race_profit"] = old.get("race_profit")
+        race["settled_lines"] = old.get("settled_lines") or []
+        race["win_hit"] = old.get("win_hit")
+        race["win_return"] = safe_int(old.get("win_return"), 0)
+        race["settlement_complete"] = True
+        race["payout_confirmed"] = True
+        if old.get("result_finishes"):
+            race["result_finishes"] = old["result_finishes"]
+        return
     # 既に精算完了したものを未完了で上書きしない
     if old.get("settlement_complete") is True and race.get("settlement_complete") is not True:
         return
