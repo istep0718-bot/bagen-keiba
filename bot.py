@@ -4404,6 +4404,8 @@ def build_p2a_trio_conc_shadow(ranked, tickets, bet_eligible, race_date):
 # 表示・選別のみ。モデル係数・順位・軸・本番買い目には一切使わない。
 STRICT_FIXED_MAX = 6
 STRICT_FIXED_KEEP_DAYS = 90
+STRICT_FIXED_MIN_HOUR_JST = 8
+STRICT_FIXED_MIN_ODDS_COV_RATIO = 0.50
 
 def _strict_gap_axis(race):
     hs = [h for h in (race.get("horses") or []) if isinstance(h, dict)
@@ -4470,13 +4472,14 @@ def _select_strict_entries(races):
     return out
 
 def apply_strict_fixed(history, today_races, tomorrow_races=None):
-    """当日の厳選を初回生成時点で固定し、各レースへフラグを刻む。
+    """当日の厳選を朝8時以降（オッズ確定後）に固定し、各レースへフラグを刻む。
 
-    - 既に固定済みの日は絶対に上書きしない（オッズ変動で入れ替えない）。
-    - 翌日分は前夜に固定しない（朝になってから固定する）。翌日レースの
-      フラグは None（未固定）で、表示側は参考表示に留める。
-    - 取得が明らかに欠けた朝（12R未満）や、オッズ欠測で厳選0Rの朝は
-      昼まで固定を保留する（欠けたデータで1日を縛らない）。
+    - 00:00〜07:59 JST（深夜〜早朝の仮オッズ帯）では固定を保留し、
+      08:00 JST 以降かつオッズ取得率が揃った初回実行で固定する。
+    - 08:00 JST 以降に一度固定された日は絶対に上書きしない（オッズ変動で入れ替えない）。
+    - 翌日分は前夜に固定しない（朝になってから固定する）。
+    - 取得が明らかに欠けた朝（12R未満）、オッズ取得率50%未満、またはオッズ欠測で
+      厳選0Rの朝は昼12時まで固定を保留する（欠けたデータで1日を縛らない）。
     戻り値: data.json に載せる {"today": entry|None, "tomorrow": None}
     """
     try:
@@ -4485,16 +4488,37 @@ def apply_strict_fixed(history, today_races, tomorrow_races=None):
             store = {}
         today_iso = NOW.strftime("%Y-%m-%d")
         entry = store.get(today_iso)
-        if not (isinstance(entry, dict) and entry.get("date") == today_iso
-                and isinstance(entry.get("race_ids"), list)):
+        valid_entry = (
+            isinstance(entry, dict) and entry.get("date") == today_iso
+            and isinstance(entry.get("race_ids"), list)
+        )
+        # もし深夜（08:00 JST未満）に誤固定された履歴があり、現在08:00以降なら再固定を許可
+        if valid_entry and NOW.hour >= STRICT_FIXED_MIN_HOUR_JST:
+            try:
+                fixed_dt = datetime.fromisoformat(str(entry.get("fixed_at") or ""))
+                if fixed_dt.hour < STRICT_FIXED_MIN_HOUR_JST:
+                    valid_entry = False
+            except ValueError:
+                pass
+        if not valid_entry:
             entry = None
             races = today_races or []
             # 当日分でないレースが混ざる場合は固定しない
             races_today = [r for r in races
                            if str(r.get("date") or today_iso) == today_iso]
             defer = False
+            if NOW.hour < STRICT_FIXED_MIN_HOUR_JST:
+                defer = True
             if races_today and len(races_today) < 12 and NOW.hour < 12:
                 defer = True
+            if races_today and not defer and NOW.hour < 12:
+                # 朝オッズが十分に揃っていない段階での早計な固定を防ぐ
+                odds_ready = sum(
+                    1 for r in races_today
+                    if float(r.get("odds_coverage") or 0.0) >= 0.85
+                )
+                if odds_ready < len(races_today) * STRICT_FIXED_MIN_ODDS_COV_RATIO:
+                    defer = True
             entries = _select_strict_entries(races_today) if races_today else []
             if races_today and not entries and NOW.hour < 12:
                 # オッズ欠測見送りが原因で0Rなら、オッズが揃うまで保留
@@ -4506,11 +4530,11 @@ def apply_strict_fixed(history, today_races, tomorrow_races=None):
                 entry = {
                     "date": today_iso,
                     "fixed_at": NOW.isoformat(),
-                    "rule": "v35 2ライン（L2高配当3連複6点 / L1安定単複）・残差ブースト順・最大6",
+                    "rule": "v35.1 2ライン（L2案A優先 / L1安定）・朝8時以降固定・最大6",
                     "race_ids": [e["race_id"] for e in entries],
                     "races": entries,
                     "pool_races": len(races_today),
-                    "note": "朝固定・日中は再選別しない。",
+                    "note": "朝8時以降にオッズ確定後固定・日中は再選別しない。",
                 }
                 store[today_iso] = entry
         # 古い固定記録は90日分だけ保持
