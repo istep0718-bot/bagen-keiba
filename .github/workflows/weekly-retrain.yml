@@ -1,0 +1,74 @@
+name: BAGEN Weekly Auto-Retrain (OOS Guarded)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 14 * * 0"   # 毎週日曜 23:00 JST（全レース精算後）
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bagen-keiba-update
+  cancel-in-progress: false
+
+jobs:
+  weekly-retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Rebuild time_standards.json & pedigree_stats.json
+        run: python scripts/rebuild_tables.py
+
+      - name: Retrain v36 model with strict leak-free OOS guard
+        id: retrain
+        run: |
+          set +e
+          python scripts/train_v35_model.py --oos-guard
+          rc=$?
+          set -e
+          if [ "$rc" -eq 2 ]; then
+            echo "oos_passed=false" >> "$GITHUB_OUTPUT"
+            echo "OOS guard rejected model update; reverting table updates to stay consistent."
+            git checkout -- time_standards.json pedigree_stats.json v35_model.json
+            exit 0
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
+          echo "oos_passed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify updated JSON files
+        if: steps.retrain.outputs.oos_passed == 'true'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for f in ("time_standards.json", "pedigree_stats.json", "v35_model.json"):
+              data = json.loads(Path(f).read_text(encoding="utf-8"))
+              assert isinstance(data, dict) and len(data) > 0
+              print(f"OK: {f}")
+          PY
+
+      - name: Commit refreshed tables and retrained model
+        if: steps.retrain.outputs.oos_passed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add time_standards.json pedigree_stats.json v35_model.json
+          if git diff --cached --quiet; then
+            echo "No model/table changes to commit."
+          else
+            git commit -m "Weekly OOS-guarded retrain: refresh tables and v36 model"
+            git push
+          fi

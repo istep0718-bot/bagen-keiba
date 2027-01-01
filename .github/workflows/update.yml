@@ -3,11 +3,13 @@ name: BAGEN Keiba Data Update
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 23 * * *"
-    - cron: "0 3 * * *"
-    - cron: "0 6 * * *"
-    - cron: "0 9 * * *"
-    - cron: "0 13 * * *"
+    - cron: "0 23 * * *"   # 08:00 JST (朝固定・初期オッズ記録)
+    - cron: "0 1 * * *"    # 10:00 JST (午前オッズ変動・ドリフト監視)
+    - cron: "0 3 * * *"    # 12:00 JST (昼オッズ・午前精算)
+    - cron: "0 5 * * *"    # 14:00 JST (メイン前オッズ変動・ドリフト監視)
+    - cron: "0 6 * * *"    # 15:00 JST (メイン直前・午後精算)
+    - cron: "0 9 * * *"    # 18:00 JST (夕方・ナイター監視)
+    - cron: "0 13 * * *"   # 22:00 JST (全レース最終精算)
     
 permissions:
   contents: write
@@ -53,6 +55,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/data.json docs/history.json docs/cache.json docs/weekly_summary.json
+          if [ -f docs/shadow_summary.json ]; then git add docs/shadow_summary.json; fi
           if git diff --cached --quiet; then
             echo "No settlement changes to commit."
           else
@@ -96,6 +99,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/data.json docs/history.json docs/cache.json docs/weekly_summary.json
+          if [ -f docs/shadow_summary.json ]; then git add docs/shadow_summary.json; fi
           if git diff --cached --quiet; then
             echo "No data changes to commit."
           else

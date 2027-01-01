@@ -482,7 +482,7 @@ ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 <p class="small" id="uraNote" style="margin-top:8px"></p>
 </div>
 
-<div class="sectionhead"><h2>③ Line1 改善シャドウ（薄利・トリガミ対策）</h2><span class="small">強本命1.1〜1.6倍・同一レース比較</span></div>
+<div class="sectionhead"><h2>③ Line1 安定ライン比較（v36: 1.3〜1.6倍 単勝のみ昇格）</h2><span class="small">強本命帯の単勝のみ vs 旧単複（単500＋複300）</span></div>
 <div class="panel">
 <div class="tablewrap"><table class="uratable" style="min-width:0">
 <thead><tr><th>買い方</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">トリガミ</th><th style="text-align:right">薄利(&lt;1.25x)</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
@@ -491,7 +491,7 @@ ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 <p class="small" id="uraL1Note" style="margin-top:8px"></p>
 </div>
 
-<div class="sectionhead"><h2>④ 3系統リアル対決 ＆ 純粋ML不一致シャドウ</h2><span class="small" id="ura3WayHead">オッズ通り vs 馬玄純粋(オッズ無視ML) vs 馬玄v35統合</span></div>
+<div class="sectionhead"><h2>④ 3系統リアル対決 ＆ 純粋ML不一致シャドウ</h2><span class="small" id="ura3WayHead">オッズ通り vs 馬玄純粋(オッズ無視ML) vs 馬玄v36統合</span></div>
 <div class="panel">
 <h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">全確定レース 3系統比較（同一レース）</h3>
 <div class="tablewrap"><table class="uratable" style="min-width:0">
@@ -516,7 +516,7 @@ ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 <p class="small" id="uraClvNote" style="margin-top:8px"></p>
 </div>
 
-<div class="sectionhead"><h2>⑥ 開催場×馬場別 v35本番成績</h2><span class="small">苦手場の早期発見・止血モニター</span></div>
+<div class="sectionhead"><h2>⑥ 開催場×馬場別 本番成績</h2><span class="small">苦手場の早期発見・止血モニター</span></div>
 <div class="panel">
 <h3 style="margin:0 0 6px;color:#ecd28e;letter-spacing:1px">種別×馬場別</h3>
 <div class="tablewrap"><table class="uratable" style="min-width:0">
@@ -529,6 +529,24 @@ ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 <tbody id="uraVenueSurfBody"></tbody>
 </table></div>
 <p class="small" id="uraVenueSurfNote" style="margin-top:8px"></p>
+</div>
+
+<div class="sectionhead"><h2>⑦ 嫌われ軸（ドリフト馬）回避シャドウ</h2><span class="small">朝オッズ比+10.5%以上上昇した軸の除外効果</span></div>
+<div class="panel">
+<div class="tablewrap"><table class="uratable" style="min-width:0">
+<thead><tr><th>区分（Line2 案A対象）</th><th style="text-align:right">レース</th><th style="text-align:right">的中率</th><th style="text-align:right">トリガミ</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th><th style="text-align:right">最大DD</th></tr></thead>
+<tbody id="uraDriftBody"></tbody>
+</table></div>
+<p class="small" id="uraDriftNote" style="margin-top:8px"></p>
+</div>
+
+<div class="sectionhead"><h2>⑧ 純粋ML乖離穴馬シャドウ（単勝・複勝・ワイド別枠）</h2><span class="small">オッズ無視純粋ML 1〜2位 × 市場4人気以下（4〜25倍）</span></div>
+<div class="panel">
+<div class="tablewrap"><table class="uratable" style="min-width:0">
+<thead><tr><th>買い方（各100円フラット）</th><th style="text-align:right">対象頭数</th><th style="text-align:right">的中数</th><th style="text-align:right">的中率</th><th style="text-align:right">投資</th><th style="text-align:right">払戻</th><th style="text-align:right">損益</th><th style="text-align:right">回収率</th></tr></thead>
+<tbody id="uraPureValBody"></tbody>
+</table></div>
+<p class="small" id="uraPureValNote" style="margin-top:8px"></p>
 </div>
 </section>
 
@@ -842,13 +860,22 @@ function trackBiasBlock(r) {
     '<div class="small">過去2,422Rの前半/後半で再現した傾向のみ表示。本番モデル34.23の順位・買い目には反映されていません。</div></div>';
 }
 
+function driftBadge(r) {
+  const t = (Array.isArray(r.tickets) && r.tickets[0]) || {};
+  if (!r.drift_warning && !t.drift_warning) return '';
+  const eo = t.axis_early_odds ?? r.axis_early_odds;
+  const dp = t.axis_drift_pct ?? r.axis_drift_pct;
+  const detail = (eo != null && dp != null) ? '（朝' + Number(eo).toFixed(1) + '倍→' + (dp > 0 ? '+' : '') + Number(dp).toFixed(1) + '%）' : '';
+  return '<span class="badge bad">⚠ 嫌われ軸警告' + esc(detail) + '</span>';
+}
+
 function gradeBadge(r) {
   let main = '';
   if (isSuper(r) && isCentralTurf(r)) main = '<span class="badge warn">モデル上位（中央芝・低信頼度注意）</span>';
   else if (isSuper(r)) main = '<span class="badge super">✨ 超おすすめ</span>';
   else if (r.race_grade === '注目レース') main = '<span class="badge rec">注目レース</span>';
   else if (r.is_recommended) main = '<span class="badge gold">おすすめ</span>';
-  return main + p2aBadge(r) + riskBadges(r) + stakeBadge(r) + skipBadge(r);
+  return main + p2aBadge(r) + driftBadge(r) + riskBadges(r) + stakeBadge(r) + skipBadge(r);
 }
 
 /* ===== オカルト注目バッジ（表示専用・選定には無関係） ===== */
@@ -1488,12 +1515,13 @@ function renderUra() {
   }).join(''));
   uraSetText('uraNote', '各系統の精算完了レースから日次累積損益をプロット。ゼロ線より上がプラス収支。');
 
-  /* ③ Line1 改善シャドウ */
+  /* ③ Line1 安定ライン比較（v36: 1.3〜1.6単勝のみ昇格 vs 旧単複） */
   const l1 = lab.line1_shadow_matrix || {};
   const l1Rows = [
-    ['Line1 現行本番（1.1〜1.6倍 単勝500＋複勝300）', l1.l1_prod_win_place || {}],
-    ['シャドウ1: 単勝のみ（1.1〜1.6倍・500円）', l1.l1_win_only || {}],
-    ['シャドウ2: 1.3〜1.6倍 単勝のみ（1.1〜1.2倍除外）', l1.l1_win_13_16 || {}]
+    ['Line1 v36本番（1.3〜1.6倍 単勝500円のみ）', l1.l1_win_13_16 || {}],
+    ['Line1 累積本番実精算（旧単複＋v36単勝通算）', l1.l1_prod_win_place || {}],
+    ['比較: 旧Line1 単複（単500＋複300）', l1.l1_legacy_win_place || {}],
+    ['参考: 1.1〜1.6倍 単勝のみ（1.1〜1.2含む）', l1.l1_win_only || {}]
   ];
   uraSetHtml('uraL1Body', l1Rows.map(([name, m]) =>
     '<tr><td class="sysname">' + esc(name) + '</td>' +
@@ -1507,13 +1535,13 @@ function renderUra() {
     '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
     '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
   ).join(''));
-  uraSetText('uraL1Note', '強本命1.1〜1.6倍で「複勝のトリガミ」と「1.1〜1.2倍の超薄利」を切るべきか同一レースで検証。');
+  uraSetText('uraL1Note', 'v36よりLine1を「1.3〜1.6倍 単勝500円のみ」に昇格（1.1〜1.2倍の超薄利と複勝トリガミを排除）。旧単複（単500＋複300）と同一レース比較を継続中。');
 
   /* ④ 3系統リアル対決 & 純粋ML不一致シャドウ */
   const twRows = [
     ['オッズ通り（市場1番人気軸）', tw.market_only || {}],
     ['馬玄純粋（オッズ・人気100%無視ML）', tw.v35_pure || {}],
-    ['馬玄v35統合（市場×残差ML）', tw.v35_hybrid || {}]
+    ['馬玄v36統合（市場×残差ML）', tw.v35_hybrid || {}]
   ];
   uraSetHtml('ura3WayBody', twRows.map(([name, m]) =>
     '<tr><td class="sysname">' + esc(name) + '</td>' +
@@ -1554,7 +1582,7 @@ function renderUra() {
   const stH = clv.steam_horses_drop15pct || {};
   const drH = clv.drift_horses_rise20pct || {};
   uraSetHtml('uraClvBody', [
-    '<tr><td class="sysname">v35ブースト軸（>=1.02）のCLV</td>' +
+    '<tr><td class="sysname">v36ブースト軸（>=1.02）のCLV</td>' +
       '<td style="text-align:right">' + num(ax.races || 0) + 'R</td>' +
       '<td style="text-align:right">' + (has(ax.avg_clv_pct) ? ((ax.avg_clv_pct > 0 ? '+' : '') + ax.avg_clv_pct.toFixed(2) + '%') : '—') + '</td>' +
       '<td style="text-align:right">' + uraPct(ax.shortened_pct) + '（勝率 ' + uraPct(ax.win_pct) + '）</td>' +
@@ -1572,7 +1600,7 @@ function renderUra() {
   ].join(''));
   uraSetText('uraClvNote', 'CLV（Closing Line Value）がプラス＝予想時点より締切オッズが下がった（市場より先に強い馬を掴めた）証拠。複数スナップショットでオッズ変動があったレースのみ対象。');
 
-  /* ⑥ 開催場×馬場別 v35本番成績 */
+  /* ⑥ 開催場×馬場別 本番成績 */
   const vs = lab.venue_surface_matrix || {};
   const fmtVsRows = arr => (arr && arr.length) ? arr.map(r =>
     '<tr><td class="sysname">' + esc(r.label) + '</td>' +
@@ -1582,10 +1610,49 @@ function renderUra() {
     '<td style="text-align:right">' + uraYen(r.return_yen) + '</td>' +
     uraProfitCell(r.profit_yen) +
     '<td style="text-align:right"><b>' + uraPct(r.roi_pct) + '</b></td></tr>'
-  ).join('') : '<tr><td colspan="7" class="small" style="text-align:center;color:var(--muted)">v35.1 本番精算データ待ち</td></tr>';
+  ).join('') : '<tr><td colspan="7" class="small" style="text-align:center;color:var(--muted)">本番精算データ待ち</td></tr>';
   uraSetHtml('uraSegBody', fmtVsRows(vs.by_segment));
   uraSetHtml('uraVenueSurfBody', fmtVsRows(vs.by_venue_surface));
-  uraSetText('uraVenueSurfNote', 'v35.1（Line1＋Line2案A）の精算済みレースを開催場×馬場別に自動集計。回収率が極端に低い開催場が出た際の除外判断に使用。');
+  uraSetText('uraVenueSurfNote', 'v35/v36（Line1＋Line2案A）の精算済みレースを開催場×馬場別に自動集計。回収率が極端に低い開催場が出た際の除外判断に使用。');
+
+  /* ⑦ 嫌われ軸（ドリフト馬）回避シャドウ */
+  const df = lab.drift_filter_shadow || {};
+  const dfRows = [
+    ['案A全体（本番ベース）', df.a_all || {}],
+    ['案A＋嫌われ軸除外（ドリフト回避シャドウ）', df.a_no_drift || {}],
+    ['嫌われ軸（朝比+10.5%以上上昇）のみ', df.a_drifted_only || {}]
+  ];
+  uraSetHtml('uraDriftBody', dfRows.map(([name, m]) =>
+    '<tr><td class="sysname">' + esc(name) + '</td>' +
+    '<td style="text-align:right">' + num(m.races || 0) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.hit_pct) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.trigami_pct) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.stake_yen) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.return_yen) + '</td>' +
+    uraProfitCell(m.profit_yen) +
+    '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
+    '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
+  ).join(''));
+  uraSetText('uraDriftNote', '過去OOS実績: 朝オッズから売られず上昇した「嫌われ軸」は P1 44.5% / P2 OOS 34.5% と大崩れ。除外後は P1 102.3% / P2 OOS 110.9%。v36では10時・14時更新を追加しリアルタイムで警告＆前方計測中。');
+
+  /* ⑧ 純粋ML乖離穴馬シャドウ（単勝・複勝・ワイド別枠） */
+  const pvs = lab.pure_value_shadow || {};
+  const pvRows = [
+    ['単勝 100円（純粋ML 1〜2位 × 4人気以下）', pvs.win_100 || {}],
+    ['複勝 100円（公式複勝払戻・v36精算分）', pvs.place_100 || {}],
+    ['ワイド 100円（本命軸 − 乖離穴馬・公式払戻）', pvs.wide_axis_value_100 || {}]
+  ];
+  uraSetHtml('uraPureValBody', pvRows.map(([name, m]) =>
+    '<tr><td class="sysname">' + esc(name) + '</td>' +
+    '<td style="text-align:right">' + num(m.picks || 0) + '頭</td>' +
+    '<td style="text-align:right">' + num(m.hits || 0) + '</td>' +
+    '<td style="text-align:right">' + uraPct(m.hit_pct) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.stake_yen) + '</td>' +
+    '<td style="text-align:right">' + uraYen(m.return_yen) + '</td>' +
+    uraProfitCell(m.profit_yen) +
+    '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td></tr>'
+  ).join(''));
+  uraSetText('uraPureValNote', 'オッズ・人気を100%使わない純粋MLが上位評価したのに市場4人気以下（4〜25倍）に放置された穴馬を単勝・複勝・ワイドで自動計測（複勝・ワイドは公式払戻が保存されるv36以降で厳密精算）。');
 }
 
 /* ===== レース検索 ===== */

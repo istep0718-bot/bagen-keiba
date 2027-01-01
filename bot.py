@@ -575,12 +575,20 @@ JST = timezone(timedelta(hours=9))
 NOW = datetime.now(JST)
 TODAY = NOW.strftime("%Y%m%d")
 TOMORROW = (NOW + timedelta(days=1)).strftime("%Y%m%d")
-ENGINE_VERSION = "BAGEN_35.1_TRIGAMI_A_SHADOW_B"
+ENGINE_VERSION = "BAGEN_36.0_SELFDB_DRIFT_L1WIN"
 V35_B_SHADOW_START_DATE = "2026-12-31"
 MAX_NEW_FORM_FETCHES = 48
 FORM_FETCHED_THIS_RUN = 0
 HORSE_FORM_CACHE = {}
 CACHE_FAILURE_TTL_HOURS = 6
+# v36.0: 自前履歴過去走DB（HTTP 0回補完）・出馬表過去5走一括取得・朝オッズドリフト監視
+SELF_HORSE_FORM_INDEX = {}
+SELF_FORM_RECOVERED_THIS_RUN = 0
+MAX_SHUTUBA_PAST_FETCHES = 40
+SHUTUBA_PAST_FETCHED_THIS_RUN = 0
+SHUTUBA_PAST_RECOVERED_THIS_RUN = 0
+EARLY_ODDS_BY_RACE = {}
+DRIFT_WARN_STEAM_THRESHOLD = -0.10  # log(early_odds / cur_odds) < -0.10 (オッズ+10.5%以上上昇)
 # v34.2: 調教師・騎手の人物データ（馬と同一方式: 14日キャッシュ＋実行あたり上限）
 MAX_NEW_PEOPLE_FETCHES = 32
 PEOPLE_FETCHED_THIS_RUN = 0
@@ -1564,8 +1572,11 @@ def horse_id_from_row(row):
         return "", ""
     href = a.get("href", "")
     m = re.search(r"/horse/(\d+)", href)
-    return (m.group(1) if m else "",
-            href if href.startswith("http") else "https://db.netkeiba.com" + href)
+    hid = m.group(1) if m else ""
+    url = href if href.startswith("http") else "https://db.netkeiba.com" + href
+    if hid and url.rstrip("/").endswith(f"/horse/{hid}"):
+        url = f"https://db.netkeiba.com/horse/{hid}/"
+    return (hid, url)
 
 
 def parse_date_to_iso(text):
@@ -1849,6 +1860,290 @@ def parse_horse_form_page(page):
     }
 
 
+def build_form_dict_from_results(results, source, sire=None, damsire=None):
+    """v36.0: recent_results リストから parse_horse_form_page と完全同一スキーマの
+    past_form dict を組み立てる共通ビルダー（自前履歴DB・shutuba_past一括取得共用）。"""
+    valid = [r for r in (results or []) if isinstance(r, dict) and isinstance(r.get("finish"), int)]
+    if not valid:
+        return {
+            "available": False, "starts": 0, "recent_results": [], "win_rate_recent": None,
+            "source": source or "過去走データなし",
+            "interval": None, "style": None,
+            "going_splits": {"starts": 0, "top3": 0, "top3_rate": None},
+            "going_group_splits": {
+                g: {"starts": 0, "top3": 0, "top3_rate": None, "avg_finish": None}
+                for g in ("firm", "yielding", "soft")},
+            "course_splits": {},
+            "popularity_beats": {"starts": 0, "beats": 0, "rate": None},
+            "sire": sire, "damsire": damsire,
+        }
+    valid.sort(key=lambda r: r.get("date_iso") or "", reverse=True)
+    results = valid[:8]
+    finishes = [x["finish"] for x in results]
+    date_objs = []
+    for x in results:
+        d = None
+        if x.get("date_iso"):
+            try:
+                d = datetime.strptime(x["date_iso"], "%Y-%m-%d").date()
+            except ValueError:
+                d = None
+        date_objs.append(d)
+    gaps = []
+    for i in range(len(results) - 1):
+        if date_objs[i] and date_objs[i + 1]:
+            gaps.append((date_objs[i] - date_objs[i + 1]).days)
+        else:
+            gaps.append(None)
+    last_days = None
+    if date_objs and date_objs[0]:
+        delta = (NOW.date() - date_objs[0]).days
+        last_days = delta if delta >= 0 else None
+    prev_interval = gaps[0] if gaps else None
+    layoff_finishes = [results[i]["finish"] for i, g in enumerate(gaps)
+                       if g is not None and g >= 70]
+    interval = {
+        "last_race_days_ago": last_days,
+        "prev_interval_days": prev_interval,
+        "second_off_layoff": bool(prev_interval is not None and prev_interval >= 70),
+        "layoff_return_form": {
+            "starts": len(layoff_finishes),
+            "wins": sum(1 for f in layoff_finishes if f == 1),
+            "top3": sum(1 for f in layoff_finishes if f <= 3),
+            "win_rate": (round(sum(1 for f in layoff_finishes if f == 1)
+                               / len(layoff_finishes), 4) if layoff_finishes else None),
+            "top3_rate": (round(sum(1 for f in layoff_finishes if f <= 3)
+                                / len(layoff_finishes), 4) if layoff_finishes else None),
+        },
+    }
+    ratios, first_positions, gains = [], [], []
+    for x in results:
+        nums = [int(v) for v in re.findall(r"(?<!\d)(\d{1,2})(?!\d)",
+                                           x.get("corners_text") or "")]
+        if not nums and isinstance(x.get("first_corner_position"), int):
+            nums = [x["first_corner_position"]]
+        if not nums:
+            continue
+        first_positions.append(nums[0])
+        gains.append(nums[0] - nums[-1])
+        if x.get("field_size"):
+            ratios.append(nums[0] / x["field_size"])
+    style = {
+        "first_corner_ratio_avg": (round(sum(ratios) / len(ratios), 3) if ratios else None),
+        "first_position_avg": (round(sum(first_positions) / len(first_positions), 2)
+                               if first_positions else None),
+        "position_gain_avg": (round(sum(gains) / len(gains), 2) if gains else None),
+        "samples": len(first_positions),
+    }
+    heavy_rows = [x for x in results if is_heavy_going_text(x.get("going_text"))]
+    going_splits = {
+        "starts": len(heavy_rows),
+        "top3": sum(1 for x in heavy_rows if x["finish"] <= 3),
+        "top3_rate": (round(sum(1 for x in heavy_rows if x["finish"] <= 3)
+                            / len(heavy_rows), 4) if heavy_rows else None),
+    }
+    _group_rows = {"firm": [], "yielding": [], "soft": []}
+    for x in results:
+        _grp = going_group(x.get("going_text"))
+        if _grp in _group_rows:
+            _group_rows[_grp].append(x)
+
+    def _going_split(rows_):
+        n = len(rows_)
+        t3 = sum(1 for x in rows_ if x["finish"] <= 3)
+        return {
+            "starts": n, "top3": t3,
+            "top3_rate": round(t3 / n, 4) if n else None,
+            "avg_finish": round(sum(x["finish"] for x in rows_) / n, 2) if n else None,
+        }
+
+    going_group_splits = {k: _going_split(v) for k, v in _group_rows.items()}
+    course_map = {}
+    for x in results:
+        key = x.get("course_text")
+        if not key:
+            continue
+        entry = course_map.setdefault(key, {"starts": 0, "top3": 0})
+        entry["starts"] += 1
+        if x["finish"] <= 3:
+            entry["top3"] += 1
+    course_splits = {
+        k: {"starts": v["starts"], "top3": v["top3"],
+            "top3_rate": round(v["top3"] / v["starts"], 4)}
+        for k, v in course_map.items()
+    }
+    pop_rows = [x for x in results if isinstance(x.get("popularity"), int)]
+    beats = sum(1 for x in pop_rows if x["popularity"] > x["finish"])
+    popularity_beats = {
+        "starts": len(pop_rows), "beats": beats,
+        "rate": round(beats / len(pop_rows), 4) if pop_rows else None,
+    }
+    return {
+        "available": True, "starts": len(results), "recent_results": results,
+        "wins": sum(1 for x in finishes if x == 1),
+        "top3": sum(1 for x in finishes if x <= 3),
+        "win_rate_recent": round(sum(1 for x in finishes if x == 1) / len(finishes), 4),
+        "top3_rate_recent": round(sum(1 for x in finishes if x <= 3) / len(finishes), 4),
+        "avg_finish": round(sum(finishes) / len(finishes), 2),
+        "source": source,
+        "interval": interval, "style": style,
+        "going_splits": going_splits, "going_group_splits": going_group_splits,
+        "course_splits": course_splits,
+        "popularity_beats": popularity_beats,
+        "sire": sire, "damsire": damsire,
+    }
+
+
+def build_self_horse_form_index(snapshots):
+    """v36.0: 自前の精算済み history.json から馬ID別の過去走インデックスを構築する。
+    HTTPリクエスト0回で db.netkeiba ブロック・上限到達時の欠損馬の約90%を自動補完する。"""
+    index = {}
+    for snap in (snapshots or {}).values():
+        if not isinstance(snap, dict) or not snap.get("settlement_complete"):
+            continue
+        fin_list = snap.get("result_finishes") or []
+        dt = str(snap.get("date") or "")
+        if len(fin_list) < 3 or not dt:
+            continue
+        ah = (snap.get("frozen_prediction") or {}).get("all_horses") or []
+        if not ah:
+            continue
+        fin_pos = {}
+        for idx, hno in enumerate(fin_list):
+            if isinstance(hno, int):
+                fin_pos[hno] = idx + 1
+        course = snap.get("course")
+        surf = snap.get("surface")
+        dist = snap.get("distance_m")
+        going = snap.get("going") if snap.get("going") not in (None, "", "未取得") else None
+        race_name = snap.get("name") or ""
+        n_run = len(ah)
+        for h in ah:
+            hid = str(h.get("horse_id") or "")
+            hno = h.get("horse_no")
+            if not hid or hno not in fin_pos:
+                continue
+            lst = index.setdefault(hid, [])
+            lst.append({
+                "finish": fin_pos[hno],
+                "distance_m": dist,
+                "date": dt,
+                "date_iso": dt,
+                "margin": None,
+                "corners_text": None,
+                "first_corner_position": None,
+                "jockey": h.get("jockey"),
+                "time_text": None,
+                "course_text": course,
+                "surface_text": surf,
+                "going_text": going,
+                "row": f"{dt} {course or ''} {race_name} {surf or ''}{dist or ''} {going or ''}".strip(),
+                "last3f": None,
+                "popularity": h.get("popularity"),
+                "carried_weight": h.get("carried_weight"),
+                "field_size": n_run,
+                "from_self_db": True,
+            })
+    for hid, rows in index.items():
+        # 同日重複除去し新しい順最大8走に整列
+        by_date = {}
+        for r in rows:
+            by_date[r["date_iso"]] = r
+        index[hid] = sorted(by_date.values(), key=lambda x: x.get("date_iso") or "", reverse=True)[:8]
+    return index
+
+
+def build_early_odds_index(snapshots):
+    """v36.0: 当日スナップショットの初回オッズを収集（嫌われ軸／ドリフト監視用）。"""
+    today_iso = NOW.strftime("%Y-%m-%d")
+    out = {}
+    for rid, snap in (snapshots or {}).items():
+        if not isinstance(snap, dict) or str(snap.get("date") or "") != today_iso:
+            continue
+        early = {}
+        snaps_list = snap.get("odds_snapshots") or []
+        for osnap in snaps_list:
+            if not isinstance(osnap, dict):
+                continue
+            om = osnap.get("odds") or {}
+            cand = {
+                int(k): float(v)
+                for k, v in om.items()
+                if str(k).isdigit() and isinstance(v, (int, float)) and v > 0
+            }
+            if len(cand) >= 4:
+                early = cand
+                break
+        if not early:
+            for h in ((snap.get("frozen_prediction") or {}).get("all_horses") or []):
+                hno = h.get("horse_no")
+                o = h.get("odds")
+                if isinstance(hno, int) and isinstance(o, (int, float)) and o > 0:
+                    early[hno] = float(o)
+        if early:
+            out[str(rid)] = early
+    return out
+
+
+def purge_expired_failed_form_cache(cache_dict):
+    """v36.0: 期限切れの取得失敗(available=False)エントリを起動時に削除しキャッシュ肥大を防ぐ。"""
+    if not isinstance(cache_dict, dict):
+        return 0
+    removed = 0
+    ttl = timedelta(hours=CACHE_FAILURE_TTL_HOURS)
+    for hid in list(cache_dict.keys()):
+        entry = cache_dict.get(hid)
+        if not isinstance(entry, dict):
+            continue
+        fm = entry.get("form")
+        if isinstance(fm, dict) and fm.get("available"):
+            continue
+        chk = entry.get("checked_at")
+        if not chk:
+            del cache_dict[hid]
+            removed += 1
+            continue
+        try:
+            if NOW - datetime.fromisoformat(chk) >= ttl:
+                del cache_dict[hid]
+                removed += 1
+        except Exception:
+            del cache_dict[hid]
+            removed += 1
+    return removed
+
+
+def _merge_self_form_into(hid, form, before_date=None):
+    """v36.0: 自前履歴DB（SELF_HORSE_FORM_INDEX）から該当馬の過去走をマージ/フォールバック。
+    既存キャッシュが欠損・上限・失敗でも過去走を補完し、既存キャッシュがある場合も
+    直近の自前精算走を取り込んで鮮度を最新化する。"""
+    global SELF_FORM_RECOVERED_THIS_RUN
+    if not hid or hid not in SELF_HORSE_FORM_INDEX:
+        return form
+    cutoff = before_date or NOW.strftime("%Y-%m-%d")
+    self_rows = [r for r in SELF_HORSE_FORM_INDEX.get(hid, [])
+                 if (r.get("date_iso") or "") and r["date_iso"] < cutoff]
+    if not self_rows:
+        return form
+    if not isinstance(form, dict) or not form.get("available"):
+        SELF_FORM_RECOVERED_THIS_RUN += 1
+        return build_form_dict_from_results(
+            self_rows, "自前履歴DB（過去精算レースから自動補完・HTTP 0回）")
+    # 既存有効フォームに自前DBの新しい日付走だけを追加（時計付き既存行を優先保持）
+    existing = list(form.get("recent_results") or [])
+    seen_dates = {r.get("date_iso") for r in existing if r.get("date_iso")}
+    added = [r for r in self_rows if r.get("date_iso") not in seen_dates]
+    if not added:
+        return form
+    merged = existing + added
+    return build_form_dict_from_results(
+        merged,
+        (form.get("source") or "公開馬ページ") + "＋自前履歴DB最新走補完",
+        sire=form.get("sire"),
+        damsire=form.get("damsire"),
+    )
+
+
 def get_horse_form(row):
     global FORM_FETCHED_THIS_RUN
     hid, url = horse_id_from_row(row)
@@ -1864,21 +2159,24 @@ def get_horse_form(row):
             checked = datetime.fromisoformat(cached["checked_at"])
             ttl = timedelta(days=14) if prev_valid_form else timedelta(hours=CACHE_FAILURE_TTL_HOURS)
             if NOW - checked < ttl:
-                return c_form
+                return _merge_self_form_into(hid, c_form)
         except Exception:
             pass
     if FORM_FETCHED_THIS_RUN >= MAX_NEW_FORM_FETCHES:
         if prev_valid_form is not None:
-            return prev_valid_form
-        return {"available": False, "starts": 0, "recent_results": [],
-                "source": "無料実行時間保護のため今回の取得上限"}
+            return _merge_self_form_into(hid, prev_valid_form)
+        return _merge_self_form_into(
+            hid,
+            {"available": False, "starts": 0, "recent_results": [],
+             "source": "無料実行時間保護のため今回の取得上限"},
+        )
     FORM_FETCHED_THIS_RUN += 1
     page = get_html(url)
     form = parse_horse_form_page(page) if page else {
         "available": False, "starts": 0, "recent_results": [], "source": "馬ページ取得失敗"}
     if not form.get("available"):
-        # v34: トップページに成績表が無い場合は成績専用ページも試す
-        result_url = f"https://db.netkeiba.com/horse/result/{hid}"
+        # v34/v36: トップページに成績表が無い場合は成績専用ページも試す（末尾スラッシュ統一）
+        result_url = f"https://db.netkeiba.com/horse/result/{hid}/"
         if result_url != url:
             page2 = get_html(result_url)
             if page2:
@@ -1887,9 +2185,220 @@ def get_horse_form(row):
                     form = form2
     # v35: 一時取得失敗で既存の有効キャッシュを上書き破壊しない
     if not form.get("available") and prev_valid_form is not None:
-        return prev_valid_form
+        return _merge_self_form_into(hid, prev_valid_form)
     HORSE_FORM_CACHE[hid] = {"checked_at": NOW.isoformat(), "form": form}
-    return form
+    return _merge_self_form_into(hid, form)
+
+
+def parse_shutuba_past_html(page):
+    """v36.0: netkeiba 出馬表（過去5走: shutuba_past.html）から全出走馬の過去走を一括抽出する。
+    1レース1リクエストで全頭の時計・上がり・通過順・着順を取得可能。
+    戻り値: {horse_id: [recent_result_dict, ...]}（馬番キー fallback はなし、horse_id一致のみ）。"""
+    out = {}
+    if not page:
+        return out
+    try:
+        soup = soup_of(page)
+    except Exception:
+        return out
+    for tr in soup.select("tr"):
+        a = tr.select_one("a[href*='/horse/']")
+        if not a:
+            continue
+        m_id = re.search(r"/horse/(\d+)", a.get("href", ""))
+        if not m_id:
+            continue
+        hid = m_id.group(1)
+        past_cells = tr.select("td.Past, td[class*='Past']")
+        if not past_cells:
+            continue
+        runs = []
+        for td in past_cells:
+            txt = clean(text_of(td))
+            if not txt or len(txt) < 8:
+                continue
+            d_iso = parse_date_to_iso(txt)
+            if not d_iso:
+                continue
+            # 着順: span.Num が最優先、無ければ日付+会場の後の単独整数を慎重に抽出
+            fin = None
+            num_el = td.select_one("span.Num, .Num")
+            if num_el:
+                m_f = re.search(r"(\d{1,2})", text_of(num_el))
+                if m_f:
+                    fin = int(m_f.group(1))
+            if fin is None:
+                m_f2 = re.search(r"(?:^|\s)(\d{1,2})着", txt)
+                if m_f2:
+                    fin = int(m_f2.group(1))
+            if fin is None or not (1 <= fin <= 28):
+                continue
+            # コース・距離・走破タイム (例: ダ1400 1:29.4 / 芝1600 1:34.2)
+            surf = None
+            dist = None
+            m_sd = re.search(r"(芝|ダート|ダ|障)\s*(\d{3,4})", txt)
+            if m_sd:
+                surf = _norm_surface(m_sd.group(1))
+                dist = int(m_sd.group(2))
+            m_time = re.search(r"(\d:\d{2}\.\d|\d{2}\.\d)", txt)
+            time_text = m_time.group(1) if m_time else None
+            # 競馬場名
+            course_text = None
+            m_dt_pos = re.search(r"\d{4}[./]\d{1,2}[./]\d{1,2}\s*([^\s\d]+)", txt)
+            if m_dt_pos:
+                cand_v = normalize_past_venue(m_dt_pos.group(1))
+                if cand_v:
+                    course_text = cand_v
+            if not course_text:
+                for vname in _PAST_VENUE_NAMES:
+                    if vname in txt:
+                        course_text = vname
+                        break
+            # 馬場状態
+            going_text = None
+            m_g = re.search(r"(不良|稍重|稍|重|良)", txt)
+            if m_g:
+                going_text = {"稍": "稍重", "不": "不良"}.get(m_g.group(1), m_g.group(1))
+            # 頭数・人気
+            m_fs = re.search(r"(\d{1,2})頭", txt)
+            field_size = int(m_fs.group(1)) if m_fs else None
+            m_pop = re.search(r"(\d{1,2})人", txt)
+            popularity = int(m_pop.group(1)) if m_pop else None
+            # 通過順 (例: 2-2-3-2)
+            m_cor = re.search(r"(\d{1,2}(?:-\d{1,2}){1,3})", txt)
+            corners_text = m_cor.group(1) if m_cor else None
+            fc_pos = int(corners_text.split("-")[0]) if corners_text else None
+            # 上がり3F (例: (38.5))
+            last3f = None
+            m_l3 = re.search(r"[（(](\d{2}\.\d)[)）]", txt)
+            if m_l3:
+                v3 = float(m_l3.group(1))
+                if 30.0 <= v3 <= 55.0:
+                    last3f = v3
+            # 着差 (例: (0.3) や (-0.2))
+            margin = None
+            m_mg = re.search(r"[（(]([+-]?\d\.\d)[)）]", txt)
+            if m_mg:
+                vm = float(m_mg.group(1))
+                if -5.0 <= vm <= 15.0:
+                    margin = vm
+            runs.append({
+                "finish": fin,
+                "distance_m": dist,
+                "date": d_iso,
+                "date_iso": d_iso,
+                "margin": margin,
+                "corners_text": corners_text,
+                "first_corner_position": fc_pos,
+                "jockey": None,
+                "time_text": time_text,
+                "course_text": course_text,
+                "surface_text": surf,
+                "going_text": going_text,
+                "row": txt[:160],
+                "last3f": last3f,
+                "popularity": popularity,
+                "carried_weight": None,
+                "field_size": field_size,
+            })
+        if runs:
+            out[hid] = runs
+    return out
+
+
+def enrich_past_forms_from_shutuba_past(runners, rid, source, surface, distance, is_tomorrow=False):
+    """v36.0: 過去走・走破時計が不足している当日レースに対し、shutuba_past.html を
+    1リクエストで一括取得して全出走馬の過去走・時計指数・脚質を補完する。"""
+    global SHUTUBA_PAST_FETCHED_THIS_RUN, SHUTUBA_PAST_RECOVERED_THIS_RUN
+    diag = {"attempted": False, "status": "不要", "updated": 0}
+    if is_tomorrow or not runners:
+        return diag
+    # 走破時計付き過去走が85%以上揃っているならHTTP節約のためスキップ
+    rich_count = sum(
+        1 for h in runners
+        if (h.get("past_form") or {}).get("available")
+        and any(r.get("time_text") for r in ((h.get("past_form") or {}).get("recent_results") or []))
+    )
+    if rich_count >= len(runners) * 0.85:
+        return diag
+    if SHUTUBA_PAST_FETCHED_THIS_RUN >= MAX_SHUTUBA_PAST_FETCHES:
+        diag["status"] = "取得上限"
+        return diag
+    diag["attempted"] = True
+    SHUTUBA_PAST_FETCHED_THIS_RUN += 1
+    url = f"{source['base']}/race/shutuba_past.html?race_id={rid}"
+    try:
+        page = get_html(url)
+        if not page:
+            diag["status"] = "取得失敗"
+            return diag
+        parsed_map = parse_shutuba_past_html(page)
+        if not parsed_map:
+            diag["status"] = "解析0件"
+            return diag
+        updated = 0
+        for h in runners:
+            hid = str(h.get("horse_id") or "")
+            if not hid or hid not in parsed_map:
+                continue
+            new_runs = parsed_map[hid]
+            cur_pf = h.get("past_form") or {}
+            cur_runs = cur_pf.get("recent_results") or [] if cur_pf.get("available") else []
+            # 既存行と日付マージ（時計・通過順がある行を優先）
+            by_date = {}
+            for r in cur_runs:
+                dk = r.get("date_iso")
+                if dk:
+                    by_date[dk] = r
+            changed = False
+            for nr in new_runs:
+                dk = nr.get("date_iso")
+                if not dk:
+                    continue
+                old_r = by_date.get(dk)
+                if old_r is None or (not old_r.get("time_text") and nr.get("time_text")):
+                    # 自前DB行から騎手名等を引き継ぐ
+                    if old_r and not nr.get("jockey") and old_r.get("jockey"):
+                        nr = dict(nr)
+                        nr["jockey"] = old_r["jockey"]
+                    by_date[dk] = nr
+                    changed = True
+            if not changed and cur_pf.get("available"):
+                continue
+            merged_runs = sorted(by_date.values(), key=lambda x: x.get("date_iso") or "", reverse=True)[:8]
+            new_pf = build_form_dict_from_results(
+                merged_runs,
+                "出馬表過去5走(shutuba_past)一括取得",
+                sire=cur_pf.get("sire") or h.get("sire"),
+                damsire=cur_pf.get("damsire") or h.get("damsire"),
+            )
+            jockey = h.get("jockey") or ""
+            jockey_rows = [
+                x for x in new_pf.get("recent_results", [])
+                if x.get("jockey") and jockey and jockey != "未取得"
+                and clean(x.get("jockey")).replace(" ", "") == clean(jockey).replace(" ", "")
+            ]
+            new_pf["same_jockey_starts"] = len(jockey_rows)
+            new_pf["same_jockey_wins"] = sum(1 for x in jockey_rows if x.get("finish") == 1)
+            new_pf["same_jockey_top3"] = sum(1 for x in jockey_rows if x.get("finish", 99) <= 3)
+            new_pf["same_jockey_avg_finish"] = (
+                round(sum(x["finish"] for x in jockey_rows) / len(jockey_rows), 2)
+                if jockey_rows else None)
+            h["past_form"] = new_pf
+            if isinstance(h.get("data_quality"), dict):
+                h["data_quality"]["past_form"] = bool(new_pf.get("available"))
+                h["data_quality"]["jockey_history"] = bool(new_pf.get("same_jockey_starts", 0))
+            attach_hybrid_features(h, surface, distance)
+            h.update(compute_class_features(new_pf))
+            HORSE_FORM_CACHE[hid] = {"checked_at": NOW.isoformat(), "form": new_pf}
+            updated += 1
+        SHUTUBA_PAST_RECOVERED_THIS_RUN += updated
+        diag["updated"] = updated
+        diag["status"] = f"OK({updated}頭補完)" if updated else "追加なし"
+        return diag
+    except Exception as e:
+        diag["status"] = f"例外:{type(e).__name__}"
+        return diag
 
 
 def _pedigree_cell_name(cell):
@@ -3275,6 +3784,13 @@ def apply_v35_scoring(runners, surface, venue):
         cur_dist = h.get("distance_m")
         if cur_dist and rows and rows[0].get("distance_m"):
             dist_diff = (cur_dist - rows[0]["distance_m"]) / 400.0
+        course_t3 = None
+        if rows and venue:
+            c_fins = [r["finish"] for r in rows[:8]
+                      if isinstance(r.get("finish"), int)
+                      and normalize_past_venue(r.get("course_text")) == venue]
+            if len(c_fins) >= 2:
+                course_t3 = (sum(1 for f in c_fins if f <= 3) + 0.6) / (len(c_fins) + 2.0)
         post_pos = (hno - 1) / max(1, n_run - 1) - 0.5
         if venue in outer_venues:
             ovb = post_pos
@@ -3288,12 +3804,14 @@ def apply_v35_scoring(runners, surface, venue):
             "last3f_dev": h.get("last3f_dev"),
             "sire_score": h.get("sire_score"),
             "fc_ratio": fc_ratio,
+            "course_t3": course_t3,
             "dist_short": 1.0 if (dist_diff is not None and dist_diff <= -0.5) else 0.0,
             "outer_venue_bias": ovb,
         }
 
     for fld, inv in (("time_med", False), ("last3f_dev", False),
-                     ("sire_score", False), ("fc_ratio", True)):
+                     ("sire_score", False), ("fc_ratio", True),
+                     ("course_t3", False)):
         vals = [f[fld] for f in feats.values() if f[fld] is not None]
         if len(vals) < 3:
             for f in feats.values():
@@ -3342,9 +3860,9 @@ def apply_v35_scoring(runners, surface, venue):
         h["score"] = round(25.0 + 4.0 * comp, 2)
         reasons = h.setdefault("reasons", [])
         if boost >= 1.02:
-            reasons.append(f"v35残差ML評価プラス（ブースト{boost:.3f}倍・時計/血統/距離短縮/枠補正）")
+            reasons.append(f"v36残差ML評価プラス（ブースト{boost:.3f}倍・時計/コース適性/距離短縮/枠/脚質補正）")
         elif boost <= 0.97:
-            reasons.append(f"v35残差ML評価やや割引（ブースト{boost:.3f}倍）")
+            reasons.append(f"v36残差ML評価やや割引（ブースト{boost:.3f}倍）")
 
 
 def apply_v35_pure_scoring(runners, surface, venue):
@@ -4044,7 +4562,7 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
         skip_flag = "odds_missing_floor_unverified"
         skip_reason = "オッズ未取得のためv35残差判定不可（見送り）"
 
-    l1_min_o = float(l1_cfg.get("min_odds", 1.1))
+    l1_min_o = float(l1_cfg.get("min_odds", 1.3))
     l1_max_o = float(l1_cfg.get("max_odds", 1.6))
     l1_min_b = float(l1_cfg.get("min_boost", 1.00))
     l2_min_o = float(l2_cfg.get("min_odds", 1.8))
@@ -4053,10 +4571,18 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
     l2_min_main_est = float(l2_cfg.get("min_main_combo_est_odds", 4.0))
     trio_payout_rate = float(l2_cfg.get("trio_payout_rate", 0.75))
 
+    # v36.0: 嫌われ軸（ドリフト馬）警告判定（朝オッズ比で+10.5%以上上昇）
+    axis_early_odds = axis.get("early_odds")
+    axis_odds_steam = axis.get("odds_steam")
+    axis_drift_pct = axis.get("odds_drift_pct")
+    drift_warning = bool(
+        axis_odds_steam is not None and axis_odds_steam < DRIFT_WARN_STEAM_THRESHOLD
+    )
+
     # Determine Line 1 / Line 2 / Skip
     v35_line = "SKIP"
     pattern = "SKIP"
-    label = "v35 見送り（参考買い目のみ）"
+    label = "v36 見送り（参考買い目のみ）"
     items = []
     l2_candidate = False
     l2_min_est = None
@@ -4065,13 +4591,19 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
             if axis_boost >= l1_min_b:
                 v35_line = "L1"
                 pattern = "L1"
-                label = l1_cfg.get("name") or "Line1 安定ライン（強本命・単複）"
                 w_st = int(l1_cfg.get("win_stake_yen", 500))
-                p_st = int(l1_cfg.get("place_stake_yen", 300))
-                items = _mk_items([("win", [a], w_st), ("place", [a], p_st)])
+                p_st = int(l1_cfg.get("place_stake_yen", 0))
+                label = l1_cfg.get("name") or (
+                    "Line1 安定ライン（強本命1.3〜1.6倍・単勝のみ）"
+                    if p_st <= 0 else "Line1 安定ライン（強本命・単複）"
+                )
+                raw_l1 = [("win", [a], w_st)]
+                if p_st > 0:
+                    raw_l1.append(("place", [a], p_st))
+                items = _mk_items(raw_l1)
             else:
                 skip_flag = "v35_no_residual_edge"
-                skip_reason = f"強本命帯だがv35残差ブースト不足（{axis_boost:.3f} < {l1_min_b:.2f}）"
+                skip_reason = f"強本命帯だがv36残差ブースト不足（{axis_boost:.3f} < {l1_min_b:.2f}）"
         elif l2_min_o <= axis_odds < l2_max_o:
             if axis_boost >= l2_min_b:
                 l2_candidate = True
@@ -4086,37 +4618,44 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
                 else:
                     v35_line = "L2"
                     pattern = "L2"
-                    label = l2_cfg.get("name") or "Line2 高配当ライン（v35軸3連複6点・案Aガチガチ除外）"
+                    label = l2_cfg.get("name") or "Line2 高配当ライン（v36軸3連複6点・案Aガチガチ除外）"
                     u_st = int(l2_cfg.get("unit_stake_yen", 100))
                     raw_trio = [("trio", cb, u_st) for cb in combos]
                     items = _mk_items(raw_trio, est_map=est_map)
             else:
                 skip_flag = "v35_no_residual_edge"
-                skip_reason = f"v35残差ブースト不足（{axis_boost:.3f} < {l2_min_b:.2f}）"
+                skip_reason = f"v36残差ブースト不足（{axis_boost:.3f} < {l2_min_b:.2f}）"
         elif axis_odds < l1_min_o:
             skip_flag = "v35_too_short_odds"
-            skip_reason = f"単勝{axis_odds:.1f}倍は配当妙味不足（見送り）"
+            skip_reason = f"単勝{axis_odds:.1f}倍は超薄利のため見送り（Line1下限{l1_min_o:.1f}倍）"
         elif l1_max_o < axis_odds < l2_min_o:
             skip_flag = "v35_deadzone_odds"
-            skip_reason = f"軸オッズ{axis_odds:.1f}倍（1.6〜1.8倍の谷間帯は見送り）"
+            skip_reason = f"軸オッズ{axis_odds:.1f}倍（{l1_max_o:.1f}〜{l2_min_o:.1f}倍の谷間帯は見送り）"
         else:
             skip_flag = "v35_chaos_odds"
-            skip_reason = f"軸オッズ{axis_odds:.1f}倍（3.0倍以上の混戦は見送り）"
+            skip_reason = f"軸オッズ{axis_odds:.1f}倍（{l2_max_o:.1f}倍以上の混戦は見送り）"
 
     if not items:
         # 参考表示用の最小買い目（skip_flag が立つため公式購入・精算からは除外）
         items = _mk_items([("trio", sorted([a, partners[0], partners[1]]), 100)])
 
     cost = sum(x["stake_yen"] for x in items)
+    drift_txt = (
+        f" ⚠嫌われ軸警告(朝{axis_early_odds:.1f}倍→現在{axis_odds:.1f}倍/{axis_drift_pct:+.1f}%)"
+        if (drift_warning and axis_early_odds is not None and axis_odds is not None and axis_drift_pct is not None)
+        else ""
+    )
     if v35_line == "L1":
-        note = (f"v35 Line1（安定ライン）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
-                f"v35ブースト{axis_boost:.3f}倍。単勝＋複勝で的中率と日次安定を重視。")
+        has_place = any(x["type"] == "place" for x in items)
+        l1_desc = "単勝＋複勝で的中率と日次安定を重視。" if has_place else "単勝500円のみ（1.1〜1.2倍の超薄利＆複勝トリガミを排除）。"
+        note = (f"v36 Line1（安定ライン）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
+                f"残差ブースト{axis_boost:.3f}倍。{l1_desc}{drift_txt}")
     elif v35_line == "L2":
         est_txt = f" / 本線推定{l2_min_est:.1f}倍(>=4.0倍クリア)" if l2_min_est is not None else ""
-        note = (f"v35 Line2（高配当ライン・案A適用）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
-                f"v35ブースト{axis_boost:.3f}倍{est_txt}。v35上位5頭の3連複1軸流し6点。")
+        note = (f"v36 Line2（高配当ライン・案A適用）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
+                f"残差ブースト{axis_boost:.3f}倍{est_txt}。上位5頭の3連複1軸流し6点。{drift_txt}")
     else:
-        note = f"v35見送り（{skip_reason}）。買わないレースとして記録。"
+        note = f"v36見送り（{skip_reason}）。買わないレースとして記録。"
 
     ticket = {
         "pattern_type": pattern,
@@ -4125,11 +4664,15 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
         "v35_axis_boost": axis_boost,
         "v35_l2_candidate": l2_candidate,
         "v35_l2_min_est_odds": l2_min_est,
+        "drift_warning": drift_warning,
+        "axis_early_odds": axis_early_odds,
+        "axis_odds_steam": axis_odds_steam,
+        "axis_drift_pct": axis_drift_pct,
         "cost_yen": cost,
         "lines": [x["label"] for x in items],
         "line_items": items,
         "note": note,
-        "guard_version": "BAGEN_V35_1_TRIGAMI_A_20261231",
+        "guard_version": "BAGEN_V36_0_SELFDB_DRIFT_L1WIN",
         "floor_met": skip_flag is None,
         "skip_flag": skip_flag,
         "skip_reason": skip_reason,
@@ -5209,6 +5752,13 @@ def fetch_and_settle_result(race, source):
             # 配当表に該当組み合わせが無い場合は None（未取得を明示）。
             _trio_p = (payouts.get("trio") or {}).get(combo_key(finishes[:3]))
             race["trio_payout"] = int(_trio_p) if _trio_p else None
+            # v36.0: 純粋ML乖離穴馬シャドウ（単勝・複勝・ワイド）公式精算用に軽量払戻辞書を保存
+            _p_settled = {}
+            for _pk in ("win", "place", "wide"):
+                _pm = payouts.get(_pk) or {}
+                if _pm:
+                    _p_settled[_pk] = {str(k): int(v) for k, v in _pm.items() if v}
+            race["payouts_settled"] = _p_settled or None
             race.update({
                 "result_finishes": finishes,
                 "payouts": payouts,
@@ -5246,6 +5796,12 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     if not name:
         name = f"{venue}{rno}R" if venue and rno else "レース名未取得"
     runners, diag = parse_runners(soup, surface, distance)
+    # v36.0: 過去走・時計が85%未満の当日レースは出馬表過去5走(shutuba_past.html)で一括補完
+    sp_diag = enrich_past_forms_from_shutuba_past(
+        runners, rid, source, surface, distance, is_tomorrow=is_tomorrow)
+    diag["shutuba_past_attempted"] = sp_diag["attempted"]
+    diag["shutuba_past_status"] = sp_diag["status"]
+    diag["shutuba_past_updated"] = sp_diag["updated"]
     odds_page_diag = enrich_odds_from_odds_page(runners, rid, source)
     odds_count = sum(1 for h in runners if h.get("odds") is not None)
     diag["odds_count"] = odds_count
@@ -5286,6 +5842,19 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
             else ("一部取得" if odds_count else "未取得"))
         diag["popularity_count"] = sum(
             1 for h in runners if h.get("popularity") is not None)
+    # v36.0: 当日朝オッズ比のスチーム/ドリフトを各馬に付与（嫌われ軸警告用）
+    early_map = EARLY_ODDS_BY_RACE.get(str(rid)) or {} if not is_tomorrow else {}
+    for h in runners:
+        eo = early_map.get(h["horse_no"])
+        co = h.get("odds")
+        if isinstance(eo, (int, float)) and eo > 0 and isinstance(co, (int, float)) and co > 0:
+            h["early_odds"] = round(float(eo), 2)
+            h["odds_steam"] = round(math.log(float(eo) / float(co)), 4)
+            h["odds_drift_pct"] = round((float(co) / float(eo) - 1.0) * 100.0, 1)
+        else:
+            h["early_odds"] = None
+            h["odds_steam"] = None
+            h["odds_drift_pct"] = None
     ranked = score_runners(runners, surface, venue, going or None, weather or None)
     outsiders, longshots, form_outsiders, candidate_mode = select_outsiders(ranked)
     count = len(runners)
@@ -5460,6 +6029,11 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
         "race_confidence_score": race_confidence, "race_grade": race_grade,
         "odds_coverage": round(odds_coverage, 4),
         "bet_eligible": bet_eligible, "gate_reasons": gate_reasons,
+        # v36.0: 嫌われ軸（ドリフト馬）警告フラグ（表示・シャドウ計測用）
+        "drift_warning": bool((tickets[0] if tickets else {}).get("drift_warning")),
+        "axis_early_odds": (tickets[0] if tickets else {}).get("axis_early_odds"),
+        "axis_odds_steam": (tickets[0] if tickets else {}).get("axis_odds_steam"),
+        "axis_drift_pct": (tickets[0] if tickets else {}).get("axis_drift_pct"),
         # v34.9: オカルト注目馬（表示・別枠集計専用。選定には無関係）
         "occult_pick": occult_pick,
         # v34.10: オカルト買い目（3連単2点・各100円の仮定。別枠集計専用）
@@ -6063,6 +6637,7 @@ def update_snapshot(snapshots, race):
     #   - 精算済み（settlement_complete）の生成: 上書きしない
     snap_last_top6 = old.get("last_top6")
     snap_last_outsiders = old.get("last_outsiders")
+    _pre_post = False
     if not race.get("settlement_complete"):
         _pre_post = True
         _pt = race.get("post_time")
@@ -6090,6 +6665,23 @@ def update_snapshot(snapshots, race):
                 snap_last_outsiders = [
                     h.get("horse_no") for h in race.get("outsiders")
                     if isinstance(h, dict)]
+    # v36.0: 過去走カバレッジが発走前に大幅改善（<50% → >=70%）した場合も凍結予想を1回更新可
+    _rd_diag = race.get("runner_diagnostic") or {}
+    _rc_now = race.get("runner_count") or len(race.get("horses") or [])
+    _cur_form_cov = (
+        round((_rd_diag.get("past_form_count") or 0) / _rc_now, 4)
+        if _rc_now else 0.0
+    )
+    _old_fp = old.get("frozen_prediction") or {}
+    _old_form_cov = _old_fp.get("past_form_coverage")
+    _refresh_frozen = (
+        not race.get("settlement_complete")
+        and (
+            (snap_odds_coverage is not None and snap_odds_coverage >= 0.85
+             and ((_old_fp.get("tickets") or {}).get("skip_flag") == "odds_missing_floor_unverified"))
+            or (_pre_post and _old_form_cov is not None and _old_form_cov < 0.50 and _cur_form_cov >= 0.70)
+        )
+    )
     # v34.18: 展開（ペース）予測の事前記録。脚質の頭数から単純な
     # 想定ラベルを作る（計測専用。選定・スコアには使わない）。将来、
     # 実際のペース結果と照合して予測精度を測るための保存。
@@ -6138,13 +6730,9 @@ def update_snapshot(snapshots, race):
         "updated_at": NOW.isoformat(),
         "frozen_prediction": (
             old.get("frozen_prediction")
-            if (old.get("frozen_prediction") and not (
-                not race.get("settlement_complete")
-                and snap_odds_coverage is not None and snap_odds_coverage >= 0.85
-                and ((old.get("frozen_prediction") or {}).get("tickets") or {}).get("skip_flag")
-                == "odds_missing_floor_unverified"
-            ))
+            if (old.get("frozen_prediction") and not _refresh_frozen)
             else {
+            "past_form_coverage": _cur_form_cov,
             "top5": [
                 {"horse_no": h.get("horse_no"), "name": h.get("name"),
                  "score": h.get("score"), "odds": h.get("odds"), "rank": h.get("rank"),
@@ -6181,8 +6769,8 @@ def update_snapshot(snapshots, race):
             ],
             "tickets": ticket,
             "prediction_status": race.get("prediction_status"),
-            # v34.18: 全頭の凍結保存（スコア3種・確率・脚質）。前方の
-            # 校正検証と再 fit の材料で、選定には使わない
+            # v34.18 / v36.0: 全頭の凍結保存（スコア・確率・脚質・騎手/調教師/斤量/馬体重/ドリフト）。
+            # 週次自動再学習と前方検証の材料。
             "all_horses": [
                 {"horse_no": h.get("horse_no"), "name": h.get("name"),
                  "horse_id": h.get("horse_id"),
@@ -6203,6 +6791,16 @@ def update_snapshot(snapshots, race):
                  "odds_free_rank": h.get("odds_free_rank"),
                  "odds": h.get("odds"), "popularity": h.get("popularity"),
                  "running_style": h.get("running_style"),
+                 # v36.0: 週次再学習＆ドリフト分析用の追加特徴量
+                 "jockey": h.get("jockey"), "trainer": h.get("trainer"),
+                 "jockey_id": h.get("jockey_id"), "trainer_id": h.get("trainer_id"),
+                 "jockey_top3_rate": (h.get("jockey_form") or {}).get("top3_rate"),
+                 "trainer_top3_rate": (h.get("trainer_form") or {}).get("top3_rate"),
+                 "w_diff": h.get("w_diff"),
+                 "carried_weight": h.get("carried_weight"),
+                 "early_odds": h.get("early_odds"),
+                 "odds_steam": h.get("odds_steam"),
+                 "odds_drift_pct": h.get("odds_drift_pct"),
                  # v34.21: 血統の前方保存。父・母父は 34.18 時点で
                  # all_horses に未保存だったため追加（top5 には保存
                  # 済み）。pedigree_bonus / pedigree_bonus_kind は
@@ -6278,6 +6876,7 @@ def update_snapshot(snapshots, race):
         "trio_payout": (race.get("trio_payout")
                         if race.get("trio_payout") is not None
                         else old.get("trio_payout")),
+        "payouts_settled": race.get("payouts_settled") or old.get("payouts_settled"),
         "odds_coverage": snap_odds_coverage,
         "bet_eligible": snap_bet_eligible,
         "gate_reasons": snap_gate_reasons,
@@ -10408,6 +11007,13 @@ def main():
     _caches = load_caches(history)
     global HORSE_FORM_CACHE
     HORSE_FORM_CACHE = _caches["horse_form_cache"]
+    _purged_fail = purge_expired_failed_form_cache(HORSE_FORM_CACHE)
+    # v36.0: 自前履歴過去走DB（HTTP 0回補完）と当日朝オッズ（ドリフト監視）を起動時構築
+    global SELF_HORSE_FORM_INDEX, EARLY_ODDS_BY_RACE
+    SELF_HORSE_FORM_INDEX = build_self_horse_form_index(snapshots)
+    EARLY_ODDS_BY_RACE = build_early_odds_index(snapshots)
+    print(f"[INFO] self_form_db horses={len(SELF_HORSE_FORM_INDEX)} "
+          f"purged_failed_cache={_purged_fail} early_odds_races={len(EARLY_ODDS_BY_RACE)}")
     # v34.2: 人物キャッシュの読み込みと、履歴からの枠順バイアス算出
     global PEOPLE_CACHE, VENUE_FRAME_BIAS
     PEOPLE_CACHE = _caches["people_cache"]
@@ -10509,6 +11115,10 @@ def main():
         "data_quality_summary": {
             "new_horse_form_fetches": FORM_FETCHED_THIS_RUN,
             "horse_form_cache_entries": len(HORSE_FORM_CACHE),
+            "self_form_db_horses": len(SELF_HORSE_FORM_INDEX),
+            "self_form_recovered_this_run": SELF_FORM_RECOVERED_THIS_RUN,
+            "shutuba_past_fetches": SHUTUBA_PAST_FETCHED_THIS_RUN,
+            "shutuba_past_recovered_this_run": SHUTUBA_PAST_RECOVERED_THIS_RUN,
             # v34.2: 人物データと枠順バイアスの取得状況
             "new_people_fetches": PEOPLE_FETCHED_THIS_RUN,
             "people_cache_entries": len(PEOPLE_CACHE),
@@ -10843,7 +11453,7 @@ def compute_v35_ab_comparison(snapshots):
             and v35_line == "L2"
             and s.get("all_bet_return") is not None
             and (fp_tk.get("v35_l2_min_est_odds") is not None
-                 or str(s.get("engine_version") or "").startswith("BAGEN_35.1"))
+                 or str(s.get("engine_version") or "").startswith(("BAGEN_35.1", "BAGEN_36")))
         )
         if has_v35_a:
             c = safe_int(s.get("cost"), 0)
@@ -10879,13 +11489,15 @@ def compute_v35_ab_comparison(snapshots):
 
 
 def compute_v35_shadow_lab(snapshots):
-    """v35.1 裏モード統合ラボ（前方計測専用・旧v34シャドウを廃止した精鋭5計測）:
+    """v36.0 裏モード統合ラボ（前方計測専用・精鋭7計測）:
     1. line2_trigami_matrix: 案A本番 / 案B(<6.0) / 案A+B合体 / 案B強化(<7.5) / 案A見送り分での案B
-    2. line1_shadow_matrix: Line1現行(単500+複300) / 単勝のみ(500) / 1.3-1.6倍単勝のみ(500)
+    2. line1_shadow_matrix: Line1本番 / 単勝のみ(1.1-1.6) / 1.3-1.6倍単勝のみ / 旧単複(500+300)比較
     3. pure_disagree_shadow: Line2候補における「オッズ1位 != 馬玄純粋ML1位」vs「一致」
     4. clv_steam_monitor: 予想時オッズ vs 最終オッズのCLV（売れ込み率）＆スチーム/ドリフト馬成績
-    5. venue_surface_matrix: 開催場×馬場別・種別×馬場別のv35本番成績（苦手場の止血監視）
-    6. daily_series: 日次累積損益グラフ用データ（案A本番 / 案B / A+B合体 / L1本番 / L1単勝1.3-1.6）"""
+    5. venue_surface_matrix: 開催場×馬場別・種別×馬場別のv35/v36本番成績（苦手場の止血監視）
+    6. drift_filter_shadow: 案A本番における「嫌われ軸（ドリフト）除外」vs「ドリフト組のみ」比較
+    7. pure_value_shadow: 純粋ML乖離穴馬（純粋1-2位×市場4人気以下）の単勝・複勝・ワイド別枠検証
+    8. daily_series: 日次累積損益グラフ用データ"""
     import itertools as _it
 
     def _agg(rows):
@@ -10946,6 +11558,23 @@ def compute_v35_shadow_lab(snapshots):
             "winning_days": wd, "total_days": len(daily),
         }
 
+    def _agg_picks(rows):
+        n = len(rows)
+        if not n:
+            return {
+                "picks": 0, "hits": 0, "hit_pct": None,
+                "stake_yen": 0, "return_yen": 0, "profit_yen": 0, "roi_pct": None,
+            }
+        stake = sum(x[0] for x in rows)
+        ret = sum(x[1] for x in rows)
+        hits = sum(1 for x in rows if x[1] > 0)
+        return {
+            "picks": n, "hits": hits,
+            "hit_pct": round(hits / n * 100, 1),
+            "stake_yen": stake, "return_yen": ret, "profit_yen": ret - stake,
+            "roi_pct": round(ret / stake * 100, 1) if stake else None,
+        }
+
     def _daily_cum(rows):
         ordered = sorted(rows, key=lambda x: (x[0], x[1], x[2]))
         cum = 0
@@ -10956,8 +11585,10 @@ def compute_v35_shadow_lab(snapshots):
         return out
 
     a_prod, b_cut6, ab_combo, b_cut75, b_on_a_skip = [], [], [], [], []
-    l1_prod, l1_win_only, l1_win_13_16 = [], [], []
+    a_no_drift, a_drifted_only, a_all_drift_checked = [], [], []
+    l1_prod, l1_win_only, l1_win_13_16, l1_legacy_wp = [], [], [], []
     disagree_l2, agree_l2 = [], []
+    pv_win, pv_place, pv_wide = [], [], []
     clv_axis = {"n": 0, "clv_sum": 0.0, "shortened": 0, "win": 0, "win_ret": 0.0}
     steam_b = {"n": 0, "win": 0, "top3": 0, "win_ret": 0.0}
     drift_b = {"n": 0, "win": 0, "top3": 0, "win_ret": 0.0}
@@ -10977,25 +11608,54 @@ def compute_v35_shadow_lab(snapshots):
         fp_tk = fp.get("tickets") or {}
         ah = fp.get("all_horses") or []
         fin = s.get("result_finishes") or []
+        lo = s.get("last_odds") or {}
+        psettled = s.get("payouts_settled") or {}
         v35_line = fp_tk.get("v35_line") or s.get("pattern_type")
         ev = str(s.get("engine_version") or "")
-        is_v35 = ev.startswith("BAGEN_35") or fp_tk.get("v35_line") in ("L1", "L2", "SKIP")
+        is_v35 = ev.startswith(("BAGEN_35", "BAGEN_36")) or fp_tk.get("v35_line") in ("L1", "L2", "SKIP")
         if not is_v35:
             continue
 
-        # 1) Line2 トリガミ対策マトリクス
+        # 1) Line2 トリガミ対策マトリクス ＋ ⑥ ドリフト回避シャドウ
         has_v35_a = (
             s.get("bet_eligible") is not False
             and v35_line == "L2"
             and s.get("all_bet_return") is not None
-            and (fp_tk.get("v35_l2_min_est_odds") is not None or ev.startswith("BAGEN_35.1"))
+            and (fp_tk.get("v35_l2_min_est_odds") is not None
+                 or ev.startswith(("BAGEN_35.1", "BAGEN_36")))
         )
         if has_v35_a:
             c = safe_int(s.get("cost"), 0)
             r = safe_int(s.get("all_bet_return"), 0)
             if c > 0:
-                a_prod.append((dt, pt, rid, c, r))
+                rec_a = (dt, pt, rid, c, r)
+                a_prod.append(rec_a)
                 dates.append(dt)
+                # 軸の朝オッズ→最終オッズからドリフト判定（過去12/31-1/1にも遡及対応）
+                ax_steam = fp_tk.get("axis_odds_steam")
+                if ax_steam is None and ah:
+                    rk_ax = min(ah, key=lambda h: (h.get("rank") or 999, h.get("horse_no") or 99))
+                    ax_hno = rk_ax.get("horse_no")
+                    eo = None
+                    for osn in (s.get("odds_snapshots") or []):
+                        ov = (osn.get("odds") or {}).get(str(ax_hno)) if isinstance(osn, dict) else None
+                        if isinstance(ov, (int, float)) and ov > 0:
+                            eo = float(ov)
+                            break
+                    if eo is None and isinstance(rk_ax.get("odds"), (int, float)) and rk_ax["odds"] > 0:
+                        eo = float(rk_ax["odds"])
+                    co = lo.get(str(ax_hno))
+                    if eo and isinstance(co, (int, float)) and co > 0 and abs(eo - float(co)) >= 0.05:
+                        ax_steam = math.log(eo / float(co))
+                if ax_steam is not None:
+                    a_all_drift_checked.append(rec_a)
+                    if ax_steam < DRIFT_WARN_STEAM_THRESHOLD:
+                        a_drifted_only.append(rec_a)
+                    else:
+                        a_no_drift.append(rec_a)
+                else:
+                    # 変動未観測（1スナップのみ等）は警告なし側にも集計
+                    a_no_drift.append(rec_a)
 
         bs = s.get("v35_b_shadow") or []
         bst = s.get("v35_b_shadow_settlement") or {}
@@ -11023,7 +11683,7 @@ def compute_v35_shadow_lab(snapshots):
                     r75 = int(tpay) if hit75 else 0
                     b_cut75.append((dt, pt, rid, c75, r75))
 
-        # 2) Line1 改善シャドウ（現行単複 vs 単勝のみ vs 1.3-1.6単勝のみ）
+        # 2) Line1 改善シャドウ（本番 vs 単勝のみ vs 1.3-1.6単勝のみ vs 旧単複比較）
         if s.get("bet_eligible") is not False and v35_line == "L1" and s.get("all_bet_return") is not None:
             c1 = safe_int(s.get("cost"), 0)
             r1 = safe_int(s.get("all_bet_return"), 0)
@@ -11032,20 +11692,31 @@ def compute_v35_shadow_lab(snapshots):
                 dates.append(dt)
             win_line = next((l for l in (s.get("settled_lines") or [])
                              if isinstance(l, dict) and l.get("type") == "win"), None)
+            place_line = next((l for l in (s.get("settled_lines") or [])
+                               if isinstance(l, dict) and l.get("type") == "place"), None)
             top1 = (fp.get("top5") or ah or [{}])[0] or {}
+            ax_no1 = top1.get("horse_no")
             ax_odds = top1.get("odds")
             if win_line is not None:
                 wc = safe_int(win_line.get("stake_yen"), 500)
                 wr = safe_int(win_line.get("return_yen"), 0)
             elif ax_odds and fin:
                 wc = 500
-                wr = int(round(float(ax_odds) * 500)) if top1.get("horse_no") == fin[0] else 0
+                wr = int(round(float(ax_odds) * 500)) if ax_no1 == fin[0] else 0
             else:
                 wc = wr = 0
             if wc > 0:
                 l1_win_only.append((dt, pt, rid, wc, wr))
                 if isinstance(ax_odds, (int, float)) and ax_odds >= 1.3:
                     l1_win_13_16.append((dt, pt, rid, wc, wr))
+                # 旧単複（単500＋複300）との比較（v35.1実精算またはv36のpayouts_settled.placeで厳密精算）
+                if place_line is not None:
+                    pc = safe_int(place_line.get("stake_yen"), 300)
+                    pr = safe_int(place_line.get("return_yen"), 0)
+                    l1_legacy_wp.append((dt, pt, rid, wc + pc, wr + pr))
+                elif isinstance(psettled.get("place"), dict) and ax_no1 is not None and len(fin) >= 3:
+                    ppay = safe_int(psettled["place"].get(str(ax_no1)), 0) if ax_no1 in fin[:3] else 0
+                    l1_legacy_wp.append((dt, pt, rid, wc + 300, wr + ppay * 3))
 
         # 3) 純粋ML不一致シャドウ（L2候補でオッズ1位 != 馬玄純粋1位）
         is_l2_cand = bool(fp_tk.get("v35_l2_candidate") or v35_line == "L2" or bs)
@@ -11068,7 +11739,6 @@ def compute_v35_shadow_lab(snapshots):
                     agree_l2.append(rec_d)
 
         # 4) CLV（予想時オッズ vs 最終オッズ）＆ スチーム/ドリフト監視
-        lo = s.get("last_odds") or {}
         if ah and lo and len(fin) >= 3:
             fset = frozenset(fin[:3])
             moved = False
@@ -11108,7 +11778,7 @@ def compute_v35_shadow_lab(snapshots):
                         if hno in fset:
                             drift_b["top3"] += 1
 
-        # 5) 開催場×馬場別・種別×馬場別 v35本番成績
+        # 5) 開催場×馬場別・種別×馬場別 本番成績
         if s.get("bet_eligible") is not False and v35_line in ("L1", "L2") and s.get("all_bet_return") is not None:
             cv = safe_int(s.get("cost"), 0)
             rv = safe_int(s.get("all_bet_return"), 0)
@@ -11122,6 +11792,41 @@ def compute_v35_shadow_lab(snapshots):
                         b["hits"] += 1
                     b["stake_yen"] += cv
                     b["return_yen"] += rv
+
+        # 7) 純粋ML乖離穴馬シャドウ（単勝100円 / 複勝100円 / 軸-穴ワイド100円）
+        if ah and len(fin) >= 3:
+            fset = frozenset(fin[:3])
+            val_horses = [h for h in ah if h.get("v35_pure_value_tag") is True]
+            if val_horses:
+                rk_sorted = sorted(ah, key=lambda h: (h.get("rank") or 999, h.get("horse_no") or 99))
+                ax_hno_v = rk_sorted[0].get("horse_no") if rk_sorted else None
+                w_map = psettled.get("win") if isinstance(psettled.get("win"), dict) else None
+                p_map = psettled.get("place") if isinstance(psettled.get("place"), dict) else None
+                wd_map = psettled.get("wide") if isinstance(psettled.get("wide"), dict) else None
+                for vh in val_horses:
+                    vhno = vh.get("horse_no")
+                    if not isinstance(vhno, int):
+                        continue
+                    # 単勝100円（公式払戻優先、旧スナップは最終オッズ×100フォールバック）
+                    if vhno == fin[0]:
+                        if w_map and str(vhno) in w_map:
+                            w_ret = safe_int(w_map[str(vhno)], 0)
+                        else:
+                            co_v = lo.get(str(vhno)) or vh.get("odds")
+                            w_ret = int(round(float(co_v) * 100)) if isinstance(co_v, (int, float)) and co_v > 0 else 0
+                    else:
+                        w_ret = 0
+                    pv_win.append((100, w_ret))
+                    # 複勝100円（公式払戻が保存されたv36以降レースのみ厳密精算）
+                    if p_map:
+                        p_ret = safe_int(p_map.get(str(vhno)), 0) if vhno in fset else 0
+                        pv_place.append((100, p_ret))
+                    # ワイド100円（本命軸 - 乖離穴馬、公式払戻ありのみ厳密精算）
+                    if wd_map and isinstance(ax_hno_v, int) and ax_hno_v != vhno:
+                        wkey = combo_key([ax_hno_v, vhno])
+                        wd_hit = (ax_hno_v in fset and vhno in fset)
+                        wd_ret = safe_int(wd_map.get(wkey), 0) if wd_hit else 0
+                        pv_wide.append((100, wd_ret))
 
     def _fmt_bucket(mp):
         rows_out = []
@@ -11157,7 +11862,7 @@ def compute_v35_shadow_lab(snapshots):
         *(_daily_cum(l1_win_13_16).keys()),
     })
     return {
-        "schema": "bagen_v35_shadow_lab_v1",
+        "schema": "bagen_v36_shadow_lab_v1",
         "start_date": V35_B_SHADOW_START_DATE,
         "period": {"from": min(dates) if dates else None, "to": max(dates) if dates else None},
         "line2_trigami_matrix": {
@@ -11171,6 +11876,7 @@ def compute_v35_shadow_lab(snapshots):
             "l1_prod_win_place": _agg(l1_prod),
             "l1_win_only": _agg(l1_win_only),
             "l1_win_13_16": _agg(l1_win_13_16),
+            "l1_legacy_win_place": _agg(l1_legacy_wp),
         },
         "pure_disagree_shadow": {
             "disagree_l2": _agg(disagree_l2),
@@ -11179,6 +11885,24 @@ def compute_v35_shadow_lab(snapshots):
                 "disagree_high_form_oos_roi_pct": 98.0,
                 "agree_high_form_oos_roi_pct": 58.2,
             },
+        },
+        "drift_filter_shadow": {
+            "threshold_steam": DRIFT_WARN_STEAM_THRESHOLD,
+            "a_all": _agg(a_prod),
+            "a_no_drift": _agg(a_no_drift),
+            "a_drifted_only": _agg(a_drifted_only),
+            "a_moved_only": _agg(a_all_drift_checked),
+            "oos_reference": {
+                "p1_drifted_roi_pct": 44.5,
+                "p2_drifted_roi_pct": 34.5,
+                "p1_clean_roi_pct": 102.3,
+                "p2_clean_roi_pct": 110.9,
+            },
+        },
+        "pure_value_shadow": {
+            "win_100": _agg_picks(pv_win),
+            "place_100": _agg_picks(pv_place),
+            "wide_axis_value_100": _agg_picks(pv_wide),
         },
         "clv_steam_monitor": {
             "boosted_axis": {
