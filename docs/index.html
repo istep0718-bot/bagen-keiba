@@ -191,6 +191,20 @@ ul.reasons{margin:7px 0 2px;padding-left:17px;font-size:11px;color:#c9d6e6;line-
 ul.reasons li{margin:2.5px 0;overflow-wrap:anywhere}
 .caution{font-size:10.5px;color:var(--orange);margin-top:5px;line-height:1.55;overflow-wrap:anywhere}
 .badge.rec{border-color:rgba(45,212,191,.55);color:#a7f3ea;background:rgba(13,52,48,.55)}
+.strict-ribbon{padding:7px 14px;font-weight:900;font-size:12.5px;letter-spacing:.7px;display:flex;justify-content:space-between;align-items:center}
+.strict-ribbon.diamond{background:linear-gradient(90deg,#0891b2,#38bdf8,#e0f2fe);color:#082f49}
+.strict-ribbon.gold{background:linear-gradient(90deg,#b45309,#f59e0b,#fef08a);color:#451a03}
+.strict-ribbon.silver{background:linear-gradient(90deg,#475569,#cbd5e1,#f8fafc);color:#0f172a}
+.strict-ribbon.bronze{background:linear-gradient(90deg,#7c2d12,#ea580c,#fdba74);color:#fff7ed}
+.race.strict-diamond{border:2px solid #38bdf8;box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 22px rgba(56,189,248,.30)}
+.race.strict-gold{border:2px solid #f59e0b;box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 20px rgba(245,158,11,.26)}
+.race.strict-silver{border:2px solid #cbd5e1;box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 14px rgba(203,213,225,.18)}
+.race.strict-bronze{border:2px solid #fb923c;box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 12px rgba(251,146,60,.16)}
+.strict-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:900;font-size:11px;letter-spacing:.4px;margin-right:6px;vertical-align:middle}
+.strict-pill.diamond{background:linear-gradient(90deg,#0891b2,#38bdf8,#e0f2fe);color:#082f49}
+.strict-pill.gold{background:linear-gradient(90deg,#b45309,#f59e0b,#fef08a);color:#451a03}
+.strict-pill.silver{background:linear-gradient(90deg,#475569,#cbd5e1,#f8fafc);color:#0f172a}
+.strict-pill.bronze{background:linear-gradient(90deg,#7c2d12,#ea580c,#fdba74);color:#fff7ed}
 .occultrow{margin-top:6px;font-size:11px;color:#dcc7ff;letter-spacing:.3px}
 .occult-about{margin-bottom:12px;background:rgba(124,58,237,.10);border:1px solid rgba(216,180,254,.35);border-radius:12px;padding:10px 12px}
 .occult-about summary{cursor:pointer;font-weight:800;color:#dcc7ff;font-size:12.5px;letter-spacing:.6px}
@@ -597,49 +611,87 @@ function p2aInfo(r) {
   const eligible = ok && r.bet_eligible !== false && !t.skip_flag;
   return {axis, gap, odds, ok, strong, eligible};
 }
+function strictTierInfo(rank) {
+  const n = Number(rank);
+  if (n === 1) return {cls:'diamond', code:'DIAMOND', label:'💎 DIAMOND｜厳選 1位', short:'💎 DIAMOND 1位'};
+  if (n === 2) return {cls:'gold',    code:'GOLD',    label:'🥇 GOLD｜厳選 2位',    short:'🥇 GOLD 2位'};
+  if (n === 3) return {cls:'silver',  code:'SILVER',  label:'🥈 SILVER｜厳選 3位',  short:'🥈 SILVER 3位'};
+  if (n >= 4 && n <= 6) return {cls:'bronze', code:'BRONZE', label:'🥉 BRONZE｜厳選 ' + n + '位', short:'🥉 BRONZE ' + n + '位'};
+  return null;
+}
+function strictRankOf(r) {
+  if (!r) return null;
+  if (r.strict_fixed === true && r.strict_fixed_rank) return Number(r.strict_fixed_rank);
+  const fixed = DATA && DATA.strict_fixed && DATA.strict_fixed.today;
+  if (fixed && Array.isArray(fixed.race_ids)) {
+    const idx = fixed.race_ids.indexOf(String(r.id));
+    if (idx >= 0) return idx + 1;
+  }
+  return null;
+}
 function p2aBadge(r) {
+  const rk = strictRankOf(r);
+  const ti = strictTierInfo(rk);
+  if (ti) return '<span class="strict-pill ' + ti.cls + '">' + ti.short + '</span>';
+  if (r.strict_fixed === false) return '<span class="badge" style="opacity:.6">厳選外</span>';
   const x = p2aInfo(r);
-  if (r.strict_fixed === true) return '<span class="badge gold">★ 厳選（朝固定' + (r.strict_fixed_rank ? ' ' + r.strict_fixed_rank + '/6' : '') + '）</span>';
-  if (r.strict_fixed === false) return '';
-  return x.ok ? '<span class="badge gold">★ P2 A厳選（差' + x.gap.toFixed(2) + (x.odds==null?'':'・軸' + x.odds.toFixed(1) + '倍') + '）</span>' : '';
+  return x.eligible ? '<span class="badge gold">★ 厳選候補（参考）</span>' : '';
 }
 function p2aBlock(r) {
   const x = p2aInfo(r);
+  const rk = strictRankOf(r);
+  const ti = strictTierInfo(rk);
+  const t = (Array.isArray(r.tickets) && r.tickets[0]) || {};
+  const boost = t.v35_axis_boost != null ? Number(t.v35_axis_boost).toFixed(3) + 'x' : '—';
   const gapS = x.gap == null ? '算出不可' : x.gap.toFixed(2);
   const oddsS = x.odds == null ? '算出不可（オッズ欠測）' : x.odds.toFixed(1) + '倍';
-  const verdict = r.strict_fixed === true ? '★ 厳選（朝固定・日中再選別なし）' : r.strict_fixed === false ? '厳選外（朝固定）' : x.eligible ? '★ P2 A厳選に該当（未固定・参考）' : x.ok ? '条件該当だが見送り・ゲート外のため厳選対象外' : 'P2 A厳選条件外';
-  return '<div class="block"><div class="blocktitle">' + verdict + '（本番軸＋本番相手）</div>' +
-    '<div class="small">条件：スコア差1以上（軸オッズ1.8倍以上は参考サブ条件589R・94.1%）。' +
-    'このレース：スコア差 ' + gapS + '／軸オッズ ' + oddsS + '。' +
-    '検証（前方1144R）：全体回収率80.2%→差1以上882R（除外22.9%）88.5%。' +
-    '100%未満で前方検証中。表示・選別のみで、モデル係数・順位・軸・本番買い目は変えていません。</div></div>';
+  const verdict = ti ? ti.label + '（朝固定・日中再選別なし）' : r.strict_fixed === false ? '厳選外（朝固定）' : x.eligible ? '★ v35厳選候補（朝8時固定前・参考）' : '厳選外（見送り・条件外）';
+  return '<div class="block"><div class="blocktitle">' + verdict + '</div>' +
+    '<div class="small">v35.1 厳選ランク：1位💎ダイヤモンド／2位🥇ゴールド／3位🥈シルバー／4〜6位🥉ブロンズ（Line2案A最優先・残差ブースト順）。' +
+    'このレース：v35ブースト ' + boost + '／スコア差 ' + gapS + '／軸オッズ ' + oddsS + '。</div></div>';
 }
 function renderP2aSummary() {
   const el = $('p2aSummary');
   if (!el || !DATA) return;
   const today = DATA.races || [];
-  const infos = today.map(r => ({r, x: p2aInfo(r)}));
-  const cond = infos.filter(v => v.x.ok);
   const fixed = DATA.strict_fixed && DATA.strict_fixed.today;
-  const line = e => '<div class="small">★ ' + esc(e.course || '') + ' ' +
-    esc(e.race_no ?? '—') + 'R ' + esc(e.name || '') +
-    ' ― 固定時スコア差' + Number(e.gap_at_fix).toFixed(2) +
-    (e.axis_odds_at_fix==null?'':'／軸' + Number(e.axis_odds_at_fix).toFixed(1) + '倍') + '</div>';
+  const line = (e, idx) => {
+    const rk = e.rank || (idx + 1);
+    const ti = strictTierInfo(rk);
+    const pill = ti ? '<span class="strict-pill ' + ti.cls + '">' + ti.short + '</span>' : '';
+    const ln = e.v35_line === 'L2' ? 'Line2高配当' : (e.v35_line === 'L1' ? 'Line1安定' : '');
+    const bs = e.v35_boost_at_fix != null ? 'ブースト' + Number(e.v35_boost_at_fix).toFixed(3) + 'x' : ('スコア差' + Number(e.gap_at_fix || 0).toFixed(2));
+    return '<div class="small" style="margin:6px 0">' + pill + '<b>' + esc(e.course || '') + ' ' +
+      esc(e.race_no ?? '—') + 'R ' + esc(e.name || '') + '</b>' +
+      (ln ? ' [' + ln + ']' : '') + ' ― ' + bs +
+      (e.axis_odds_at_fix == null ? '' : '／軸' + Number(e.axis_odds_at_fix).toFixed(1) + '倍') + '</div>';
+  };
   if (fixed && Array.isArray(fixed.races)) {
-    el.innerHTML = '<div class="block"><div class="blocktitle">★ 厳選（朝固定・最大6）</div>' +
-      '<div class="small">本日全' + today.length + 'R中、厳選 ' + fixed.races.length + 'R（' +
-      esc((fixed.fixed_at || '').slice(11,16)) + '固定・日中はオッズ変動で再選別しません）。' +
-      '条件はP2 Aスコア差1以上・買うレース・差順。現在時点の条件該当は参考で ' + cond.length + 'R。' +
-      '検証1144R：全体80.2%→差1以上882R（除外22.9%）88.5%。100%未満・前方検証中、表示・選別のみで本番買い目は不変。翌日分は翌朝に固定します。</div>' +
+    el.innerHTML = '<div class="block"><div class="blocktitle">💎 本日の厳選ランク（朝固定・最大6R）</div>' +
+      '<div class="small" style="margin-bottom:8px">本日全' + today.length + 'R中、厳選 ' + fixed.races.length + 'R（' +
+      esc((fixed.fixed_at || '').slice(11,16)) + '固定・日中は再選別しません）。良い順に 💎ダイヤモンド(1位) → 🥇ゴールド(2位) → 🥈シルバー(3位) → 🥉ブロンズ(4〜6位)。</div>' +
       (fixed.races.length ? fixed.races.map(line).join('') : '<div class="small">厳選対象レースはありません。</div>') + '</div>';
     return;
   }
-  const elig = infos.filter(v => v.x.eligible);
-  const line2 = v => '<div class="small">★ ' + esc(v.r.course || '') + ' ' +
-    esc(v.r.race_no ?? '—') + 'R ' + esc(v.r.name || '') +
-    ' ― スコア差' + v.x.gap.toFixed(2) + (v.x.odds==null?'':'／軸' + v.x.odds.toFixed(1) + '倍') + '</div>';
-  el.innerHTML = '<div class="block"><div class="blocktitle">★ P2 A厳選（未固定・参考）</div>' +
-    '<div class="small">本日全' + today.length + 'R中、条件該当 ' + cond.length + 'R／厳選対象 ' + elig.length + 'R。朝固定が入るまでは参考表示です。</div>' +
+  const elig = today.filter(r => {
+    const t = (Array.isArray(r.tickets) && r.tickets[0]) || {};
+    return r.bet_eligible !== false && !t.skip_flag && (t.v35_line === 'L1' || t.v35_line === 'L2');
+  }).sort((a, b) => {
+    const ta = (a.tickets && a.tickets[0]) || {}, tb = (b.tickets && b.tickets[0]) || {};
+    const pa = ta.v35_line === 'L2' ? 2 : 1, pb = tb.v35_line === 'L2' ? 2 : 1;
+    return (pb - pa) || ((tb.v35_axis_boost || 0) - (ta.v35_axis_boost || 0));
+  }).slice(0, 6);
+  const line2 = (r, idx) => {
+    const ti = strictTierInfo(idx + 1);
+    const pill = ti ? '<span class="strict-pill ' + ti.cls + '">' + ti.short + '</span>' : '';
+    const t = (r.tickets && r.tickets[0]) || {};
+    return '<div class="small" style="margin:6px 0">' + pill + '<b>' + esc(r.course || '') + ' ' +
+      esc(r.race_no ?? '—') + 'R ' + esc(r.name || '') + '</b>' +
+      (t.v35_line ? ' [' + (t.v35_line === 'L2' ? 'Line2高配当' : 'Line1安定') + ']' : '') +
+      (t.v35_axis_boost != null ? ' ― ブースト' + Number(t.v35_axis_boost).toFixed(3) + 'x' : '') + '</div>';
+  };
+  el.innerHTML = '<div class="block"><div class="blocktitle">💎 本日の厳選ランク（朝8時固定前・参考）</div>' +
+    '<div class="small" style="margin-bottom:8px">本日全' + today.length + 'R中、現在の厳選候補 ' + elig.length + 'R。朝8時以降のオッズ確定で固定します。</div>' +
     (elig.length ? elig.map(line2).join('') : '<div class="small">厳選対象レースはありません。</div>') + '</div>';
 }
 function skipInfo(r) {
@@ -1959,13 +2011,21 @@ function raceAnchorId(r, i) {
 function renderRace(r, i) {
   const verified = r.runner_count_verified === true;
   const anchor = raceAnchorId(r, i);
+  const rk = strictRankOf(r);
+  const ti = strictTierInfo(rk);
+  const cardCls = ti ? ('race strict-' + ti.cls) : 'race';
+  const ribbonHtml = ti
+    ? '<div class="strict-ribbon ' + ti.cls + '"><span>' + ti.label + '</span><span>朝固定厳選</span></div>'
+    : '';
 
-  return '<article class="race">' +
+  return '<article class="' + cardCls + '">' +
+    ribbonHtml +
     '<div class="racehead">' +
       '<div style="min-width:0">' +
         '<div class="racetitle">' + esc(r.course || '競馬場未取得') + ' ' +
           esc(r.race_no ?? '—') + 'R · ' + esc(r.name || 'レース名未取得') + '</div>' +
         '<div class="badges">' +
+          p2aBadge(r) +
           '<span class="badge ' + (r.kind === '地方' ? '' : 'gold') + '">' + esc(r.kind || '区分未取得') + '</span>' +
           '<span class="badge">' + esc(timeText(r.post_time)) + '</span>' +
           '<span class="badge ' + (verified ? '' : 'warn') + '">' + (verified ? '出走頭数検証OK' : '出走頭数未検証') + '</span>' +

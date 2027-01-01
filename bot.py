@@ -4433,6 +4433,19 @@ def _strict_eligible(race):
         return False, gap, axis
     return True, gap, axis
 
+def _strict_tier_for_rank(rank):
+    """厳選1〜6位のランク区分（良い順にダイヤモンド→ゴールド→シルバー→ブロンズ）。"""
+    if rank == 1:
+        return "DIAMOND", "💎 ダイヤモンド"
+    if rank == 2:
+        return "GOLD", "🥇 ゴールド"
+    if rank == 3:
+        return "SILVER", "🥈 シルバー"
+    if isinstance(rank, int) and 4 <= rank <= STRICT_FIXED_MAX:
+        return "BRONZE", "🥉 ブロンズ"
+    return None, None
+
+
 def _select_strict_entries(races):
     cand = []
     for r in races or []:
@@ -4457,8 +4470,12 @@ def _select_strict_entries(races):
                              str(x[2].get("course") or ""),
                              x[2].get("race_no") or 0, str(x[2].get("id") or "")))
     out = []
-    for _sk, gap, r, axis, v35_line, boost in cand[:STRICT_FIXED_MAX]:
+    for idx, (_sk, gap, r, axis, v35_line, boost) in enumerate(cand[:STRICT_FIXED_MAX], 1):
+        tier_code, tier_label = _strict_tier_for_rank(idx)
         out.append({
+            "rank": idx,
+            "strict_tier": tier_code,
+            "strict_tier_label": tier_label,
             "race_id": str(r.get("id")),
             "course": r.get("course"), "race_no": r.get("race_no"),
             "name": r.get("name"), "post_time": r.get("post_time"),
@@ -4546,16 +4563,24 @@ def apply_strict_fixed(history, today_races, tomorrow_races=None):
         rank = {rid: i + 1 for i, rid in enumerate(ids)}
         for r in today_races or []:
             if entry:
-                r["strict_fixed"] = str(r.get("id")) in rank
-                r["strict_fixed_rank"] = rank.get(str(r.get("id")))
+                rk = rank.get(str(r.get("id")))
+                tc, tl = _strict_tier_for_rank(rk)
+                r["strict_fixed"] = rk is not None
+                r["strict_fixed_rank"] = rk
+                r["strict_tier"] = tc
+                r["strict_tier_label"] = tl
                 r["strict_fixed_at"] = entry.get("fixed_at")
             else:
                 r["strict_fixed"] = None
                 r["strict_fixed_rank"] = None
+                r["strict_tier"] = None
+                r["strict_tier_label"] = None
                 r["strict_fixed_at"] = None
         for r in tomorrow_races or []:
             r["strict_fixed"] = None
             r["strict_fixed_rank"] = None
+            r["strict_tier"] = None
+            r["strict_tier_label"] = None
             r["strict_fixed_at"] = None
         return {"today": entry, "tomorrow": None}
     except Exception as e:
