@@ -776,6 +776,15 @@ function skipInfo(r) {
   } else if (flag === 'v36_jra_turf_shadow_only') {
     label = '⛔ 見送り（中央芝シャドウ専用）';
     reason = t.skip_reason || '中央芝は市場効率が高く残差優位未確認のため本番見送り（裏シャドウで継続監視）。';
+  } else if (flag === 'v36_drift_axis_skip') {
+    label = '⛔ 見送り（嫌われ軸自動回避）';
+    reason = t.skip_reason || '朝オッズ比+19.7%以上上昇した嫌われ軸のため自動見送り（事故購入を止血）。';
+  } else if (flag === 'v36_l1_shadow_only') {
+    label = '⛔ 見送り（Line1シャドウ降格）';
+    reason = t.skip_reason || 'Line1帯（1.3〜1.6倍単勝）はOOS83%台で慢性赤字のためv36.4より裏シャドウ監視専用化。';
+  } else if (flag === 'v36_l2_all_cut_skip') {
+    label = '⛔ 見送り（トリガミ全カット）';
+    reason = t.skip_reason || '全6点の推定3連複が7.5倍未満（トリガミ・薄利のみ）のため自動見送り。';
   } else if (flag && (String(flag).startsWith('v35_') || String(flag).startsWith('v36_'))) {
     label = '⛔ 見送り（v36条件外）';
     reason = t.skip_reason || ('v36ルール条件外のため買わない（' + flag + '）。');
@@ -1446,13 +1455,13 @@ function maybeRenderCharts() {
   else if (chartRetryCount < 75) { chartRetryCount++; setTimeout(maybeRenderCharts, 80); }
 }
 
-/* ===== 裏モード（v35.1 シャドウ実験室） ===== */
+/* ===== 裏モード（v36.4 シャドウ＆本番実験室） ===== */
 const URA_SYS = [
-  {key:'a_prod',      name:'案A本番（Line2 本線>=4.0）', color:'#e9c767'},
-  {key:'b_cut6',      name:'案Bシャドウ（<6.0カット）',  color:'#6cb4ff'},
-  {key:'ab_combo',    name:'案A+B合体（>=4.0 & <6.0cut）', color:'#5ee4a8'},
-  {key:'l1_prod',     name:'Line1本番（単複）',          color:'#ff9f68'},
-  {key:'l1_win_13_16',name:'Line1改善（1.3-1.6単勝）',   color:'#c084fc'}
+  {key:'a_prod',      name:'Line2 実精算通算',              color:'#e9c767'},
+  {key:'ab_cut75',    name:'★v36.4 Line2（>=4.0 & <7.5cut）', color:'#22c55e'},
+  {key:'l3_prod',     name:'★v36.4 Line3（中央ダート単勝）', color:'#38bdf8'},
+  {key:'b_cut6',      name:'案Bシャドウ（<6.0カット）',       color:'#6cb4ff'},
+  {key:'l1_win_13_16',name:'Line1降格監視（1.3-1.6単勝）',   color:'#c084fc'}
 ];
 
 function uraSetHtml(id, html) { const el = $(id); if (el) el.innerHTML = html; }
@@ -1519,13 +1528,14 @@ function renderUra() {
   const per = lab.period || {};
   uraSetText('uraL2Period', per.from ? (per.from + ' 〜 ' + per.to + '（前方計測）') : '前方計測待機中（開始 ' + (lab.start_date || '2026-12-31') + '）');
 
-  /* ① Line2 トリガミ対策 4系統＋見送り分 */
+  /* ① Line2 トリガミ対策マトリクス（v36.4: 案A+B合体 <7.5倍カット昇格） */
   const l2 = lab.line2_trigami_matrix || {};
   const l2Specs = [
-    {label:'案A（本番: 本線推定>=4.0倍・6点）', color:'#e9c767', m:l2.a_prod || {}},
+    {label:'Line2 実精算通算（旧案A 6点＋v36.4 案A+B合体）', color:'#e9c767', m:l2.a_prod || {}},
+    {label:'★v36.4本番ルール: 案A+B合体（>=4.0 & <7.5倍カット）', color:'#22c55e', m:l2.ab_cut75 || {}},
     {label:'案B（シャドウ: <6.0倍カット・全L2候補）', color:'#6cb4ff', m:l2.b_cut6 || {}},
     {label:'案A+B合体（本線>=4.0 & <6.0倍カット）', color:'#5ee4a8', m:l2.ab_combo || {}},
-    {label:'案B強化（<7.5倍カット・トリガミ0%狙い）', color:'#38bdf8', m:l2.b_cut75 || {}},
+    {label:'案B強化（<7.5倍カット・全L2候補）', color:'#38bdf8', m:l2.b_cut75 || {}},
     {label:'参考: 案A見送りレースでの案B成績', color:'#94a3b8', m:l2.b_on_a_skipped || {}}
   ];
   body.innerHTML = l2Specs.map(x => {
@@ -1541,8 +1551,8 @@ function renderUra() {
       '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td>' +
       '<td style="text-align:right">' + (m.races ? num(m.max_lose_streak) : '—') + '</td></tr>';
   }).join('');
-  const maxRoi = Math.max(140, ...l2Specs.slice(0, 4).map(x => Number((x.m || {}).roi_pct) || 0));
-  uraSetHtml('uraRoiChart', l2Specs.slice(0, 4).map(x => {
+  const maxRoi = Math.max(140, ...l2Specs.slice(0, 5).map(x => Number((x.m || {}).roi_pct) || 0));
+  uraSetHtml('uraRoiChart', l2Specs.slice(0, 5).map(x => {
     const v = Number((x.m || {}).roi_pct) || 0;
     const w = Math.max(0, Math.min(100, v / maxRoi * 100));
     const line = (100 / maxRoi * 100).toFixed(1);
@@ -1550,7 +1560,7 @@ function renderUra() {
       '<div class="urabar" style="position:relative"><div style="width:' + w.toFixed(1) + '%;background:' + x.color + '"></div>' +
       '<span style="position:absolute;top:-2px;bottom:-2px;left:' + line + '%;width:2px;background:#fff;opacity:.75"></span></div></div>';
   }).join(''));
-  uraSetText('uraTableNote', '過去厳格OOS基準（2026/12/09〜12/31）: 案A 69R 的中43.5%・回収率102.3%・MaxDD -9,460円 ／ 案B(<6.0) 114R 的中36.8%・回収率106.4%・トリガミ4.8% ／ 案B(<7.5) 114R トリガミ0%・回収率109.4%。');
+  uraSetText('uraTableNote', 'v36.4（F7新モデル）厳格2-Fold OOS: 案A+B合体(<7.5カット+嫌われ軸自動回避) P1 106.4% / P2 103.2% / 計186R 105.1%・トリガミほぼ0%。');
 
   /* ② 日次累積損益グラフ */
   const ds = lab.daily_series || {};
@@ -1564,11 +1574,11 @@ function renderUra() {
   }).join(''));
   uraSetText('uraNote', '各系統の精算完了レースから日次累積損益をプロット。ゼロ線より上がプラス収支。');
 
-  /* ③ Line1 安定ライン比較（v36: 1.3〜1.6単勝のみ昇格 vs 旧単複） */
+  /* ③ Line1 シャドウ比較（v36.4より赤字止血で本番除外→シャドウ継続監視） */
   const l1 = lab.line1_shadow_matrix || {};
   const l1Rows = [
-    ['Line1 v36本番（1.3〜1.6倍 単勝500円のみ）', l1.l1_win_13_16 || {}],
-    ['Line1 累積本番実精算（旧単複＋v36単勝通算）', l1.l1_prod_win_place || {}],
+    ['Line1 1.3〜1.6倍 単勝500円（v36.4以降シャドウ計測含む）', l1.l1_win_13_16 || {}],
+    ['Line1 旧本番実精算通算（〜v36.3）', l1.l1_prod_win_place || {}],
     ['比較: 旧Line1 単複（単500＋複300）', l1.l1_legacy_win_place || {}],
     ['参考: 1.1〜1.6倍 単勝のみ（1.1〜1.2含む）', l1.l1_win_only || {}]
   ];
@@ -1584,7 +1594,7 @@ function renderUra() {
     '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
     '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
   ).join(''));
-  uraSetText('uraL1Note', 'v36よりLine1を「1.3〜1.6倍 単勝500円のみ」に昇格（1.1〜1.2倍の超薄利と複勝トリガミを排除）。旧単複（単500＋複300）と同一レース比較を継続中。');
+  uraSetText('uraL1Note', 'Line1（1.3〜1.6倍単勝）は2-Fold OOS 284Rで回収率83.3%（-23,700円）と全フォールド赤字だったため、v36.4より本番から降格しシャドウ監視専用化。');
 
   /* ④ 3系統リアル対決 & 純粋ML不一致シャドウ */
   const twRows = [
@@ -1662,14 +1672,14 @@ function renderUra() {
   ).join('') : '<tr><td colspan="7" class="small" style="text-align:center;color:var(--muted)">本番精算データ待ち</td></tr>';
   uraSetHtml('uraSegBody', fmtVsRows(vs.by_segment));
   uraSetHtml('uraVenueSurfBody', fmtVsRows(vs.by_venue_surface));
-  uraSetText('uraVenueSurfNote', 'v35/v36（Line1＋Line2案A）の精算済みレースを開催場×馬場別に自動集計。回収率が極端に低い開催場が出た際の除外判断に使用。');
+  uraSetText('uraVenueSurfNote', 'v35/v36（Line1〜Line3本番精算）を開催場×馬場別に自動集計。回収率が極端に低い開催場が出た際の除外判断に使用。');
 
   /* ⑦ 嫌われ軸（ドリフト馬）回避シャドウ */
   const df = lab.drift_filter_shadow || {};
   const dfRows = [
-    ['案A全体（本番ベース）', df.a_all || {}],
-    ['案A＋嫌われ軸除外（ドリフト回避シャドウ）', df.a_no_drift || {}],
-    ['嫌われ軸（朝比+10.5%以上上昇）のみ', df.a_drifted_only || {}]
+    ['Line2 本番全体（自動回避導入後含む）', df.a_all || {}],
+    ['嫌われ軸除外（正常オッズ組のみ）', df.a_no_drift || {}],
+    ['嫌われ軸組（警告・自動回避された仮想成績含む）', df.a_drifted_only || {}]
   ];
   uraSetHtml('uraDriftBody', dfRows.map(([name, m]) =>
     '<tr><td class="sysname">' + esc(name) + '</td>' +
@@ -1682,7 +1692,7 @@ function renderUra() {
     '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
     '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
   ).join(''));
-  uraSetText('uraDriftNote', '過去OOS実績: 朝オッズから売られず上昇した「嫌われ軸」は P1 44.5% / P2 OOS 34.5% と大崩れ。除外後は P1 102.3% / P2 OOS 110.9%。v36では10時・14時更新を追加しリアルタイムで警告＆前方計測中。');
+  uraSetText('uraDriftNote', 'v36.4より朝オッズ比+19.7%超上昇（steam < -0.18）の嫌われ軸を自動見送り昇格（+10.5%〜+19.7%は黄色警告継続）。自動回避したレースも仮想精算で答え合わせを継続。');
 
   /* ⑧ 純粋ML乖離穴馬シャドウ（単勝・複勝・ワイド別枠） */
   const pvs = lab.pure_value_shadow || {};
@@ -1703,7 +1713,7 @@ function renderUra() {
   ).join(''));
   uraSetText('uraPureValNote', 'オッズ・人気を100%使わない純粋MLが上位評価したのに市場4人気以下（4〜25倍）に放置された穴馬を単勝・複勝・ワイドで自動計測（複勝・ワイドは公式払戻が保存されるv36以降で厳密精算）。');
 
-  /* ⑨ 中央競馬（JRA）専用シャドウ ＆ 中央芝・本番除外監視 */
+  /* ⑨ 中央競馬（JRA）専用ラボ（Line3本番昇格＋中央芝シャドウ監視） */
   const jra = lab.jra_shadow_lab || {};
   const jObs = jra.observed_races || {};
   uraSetText('uraJraHead', '中央確定観測: ダート ' + num(jObs.dirt_races || 0) + 'R ／ 芝 ' + num(jObs.turf_races || 0) + 'R（v35/v36以降）');
@@ -1723,6 +1733,7 @@ function renderUra() {
     '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td></tr>'
   ).join(''));
   const jraRaceRows = [
+    ['★v36.4本番 Line3 中央ダートBoost単勝（最大2頭×300円）', jra.line3_prod || {}],
     ['中央ダート 1軸→相手5頭 3連複10点（全頭数・1.8〜4.0倍）', jra.dirt_trio10 || {}],
     ['中央ダート 13頭以上・3連複10点（多頭数専用）', jra.dirt_trio10_gt12 || {}],
     ['中央芝 1軸→相手5頭 3連複10点（対照群）', jra.turf_trio10 || {}],
@@ -1741,7 +1752,7 @@ function renderUra() {
     '<td style="text-align:right"><b>' + uraPct(m.roi_pct) + '</b></td>' +
     '<td style="text-align:right">' + (m.max_dd_yen ? '-' + yen(m.max_dd_yen) : '—') + '</td></tr>'
   ).join(''));
-  uraSetText('uraJraNote', 'v36.1より中央芝は市場効率が高く残差優位未確認（2-Fold OOS TrioLL +0.00013）のため本番除外→裏シャドウ監視専用化。一方、中央ダートは2-Fold OOSで強い残差優位を確認済み（Boost単勝>=1.05×2〜12倍: P1 120.0% / P2 114.6% / 計89頭 117.8%、13頭以上 121.4%、13頭以上3連複10点 102.0%）。中央開催日から自動で前方計測を開始。');
+  uraSetText('uraJraNote', 'v36.4（F7新モデル）より中央ダートBoost単勝（>=1.05×2〜12倍・最大2頭×300円・13〜18頭多頭数含む）を「Line3」として本番昇格（2-Fold OOS: P1 147.7% / P2 142.2% / 計75R 145.2%・上位3的中除外109.0%）。中央芝は引き続き本番除外＆裏シャドウ監視＋新特徴量収集中。');
 }
 
 /* ===== レース検索 ===== */

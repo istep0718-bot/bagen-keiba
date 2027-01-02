@@ -46,6 +46,7 @@ FEATS = [
     "outer_venue_bias",
     "fc_ratio_z",
     "course_t3_z",
+    "fin_pct_z",
 ]
 PURE_FEATS = [
     "time_best_z",
@@ -524,8 +525,10 @@ def evaluate_oos(te_races, ws, wm, pure_weights, feats):
     trio_ll = mkt_trio_ll = win_ll = mkt_win_ll = 0.0
     n_ll = 0
     l2a_n = l2a_h = l2a_c = l2a_r = l2a_trig = 0
+    l2ab75_n = l2ab75_h = l2ab75_c = l2ab75_r = l2ab75_trig = 0
     l2b_n = l2b_h = l2b_c = l2b_r = l2b_trig = 0
     l1_n = l1_h = l1_c = l1_r = 0
+    l3_n = l3_h = l3_c = l3_r = 0
     pure_n = pure_w = pure_t3 = 0
     pure_wret = 0.0
     pure_hf_n = pure_hf_w = pure_hf_t3 = 0
@@ -574,8 +577,8 @@ def evaluate_oos(te_races, ws, wm, pure_weights, feats):
             if ptop["hno"] in fin:
                 pure_hf_t3 += 1
 
-        # Line1 (1.3-1.6 Win only 500) & Line2 (A & B shadow), excluding 中央_芝 (shadow-only)
-        if r["n_run"] <= 12 and r["course"] != "帯広" and r["seg"] != "中央_芝":
+        # Line1 (shadow) / Line2 (案A+B合体 <7.5カット) / Line3 (中央ダートBoost単勝)
+        if r["course"] != "帯広" and r["seg"] != "中央_芝":
             s1 = {h["hno"]: sum(ws[0][k] * h[f] for k, f in enumerate(feats)) for h in r["horses"]}
             s2 = {h["hno"]: sum(ws[1][k] * h[f] for k, f in enumerate(feats)) for h in r["horses"]}
             s3 = {h["hno"]: sum(ws[2][k] * h[f] for k, f in enumerate(feats)) for h in r["horses"]}
@@ -583,51 +586,80 @@ def evaluate_oos(te_races, ws, wm, pure_weights, feats):
             ex1 = {k: math.exp(v - max(s1.values())) for k, v in s1.items()}; z1 = sum(ex1.values())
             exm = {k: math.exp(v - max(m1.values())) for k, v in m1.items()}; zm = sum(exm.values())
             rk = sorted(r["horses"], key=lambda h: -(0.5 * s1[h["hno"]] + 0.3 * s2[h["hno"]] + 0.2 * s3[h["hno"]]))
-            ax = rk[0]
-            boost = (ex1[ax["hno"]] / z1) / max(1e-6, exm[ax["hno"]] / zm)
-            if 1.3 <= ax["odds"] <= 1.6 and boost >= 1.00:
-                l1_n += 1
-                l1_c += 500
-                if ax["hno"] == fin[0]:
-                    l1_h += 1
-                    l1_r += int(round(ax["odds"] * 500))
-            elif 1.8 <= ax["odds"] < 3.0 and boost >= 1.02 and r["trio_payout"]:
-                a = ax["hno"]
-                ps = [h["hno"] for h in rk[1:5]]
-                cbs = [sorted([a, x, y]) for x, y in itertools.combinations(ps, 2)]
-                mp1 = {k: ex1[k] / z1 for k in ex1}
-                ex2 = {k: math.exp(v - max(s2.values())) for k, v in s2.items()}
-                ex3 = {k: math.exp(v - max(s3.values())) for k, v in s3.items()}
-                est_map = {}
-                for cb in cbs:
-                    pr = 0.0
-                    for perm in itertools.permutations(cb):
-                        p1 = mp1[perm[0]]
-                        p2 = ex2[perm[1]] / sum(v for k, v in ex2.items() if k != perm[0])
-                        p3 = ex3[perm[2]] / sum(v for k, v in ex3.items() if k not in perm[:2])
-                        pr += p1 * p2 * p3
-                    est_map[tuple(cb)] = 0.75 / max(1e-6, pr)
-                fset = frozenset(fin)
-                if min(est_map.values()) >= 4.0:
-                    l2a_n += 1
-                    l2a_c += 600
-                    if any(frozenset(cb) == fset for cb in cbs):
-                        l2a_h += 1
-                        pay = int(r["trio_payout"])
-                        l2a_r += pay
-                        if pay < 600:
-                            l2a_trig += 1
-                kept_b = [cb for cb in cbs if est_map[tuple(cb)] >= 6.0]
-                if kept_b:
-                    l2b_n += 1
-                    bc = len(kept_b) * 100
-                    l2b_c += bc
-                    if any(frozenset(cb) == fset for cb in kept_b):
-                        l2b_h += 1
-                        pay = int(r["trio_payout"])
-                        l2b_r += pay
-                        if pay < bc:
-                            l2b_trig += 1
+            l2_taken = False
+            if r["n_run"] <= 12:
+                ax = rk[0]
+                boost = (ex1[ax["hno"]] / z1) / max(1e-6, exm[ax["hno"]] / zm)
+                if 1.3 <= ax["odds"] <= 1.6 and boost >= 1.00:
+                    l1_n += 1
+                    l1_c += 500
+                    if ax["hno"] == fin[0]:
+                        l1_h += 1
+                        l1_r += int(round(ax["odds"] * 500))
+                elif 1.8 <= ax["odds"] < 3.0 and boost >= 1.02 and r["trio_payout"]:
+                    a = ax["hno"]
+                    ps = [h["hno"] for h in rk[1:5]]
+                    cbs = [sorted([a, x, y]) for x, y in itertools.combinations(ps, 2)]
+                    mp1 = {k: ex1[k] / z1 for k in ex1}
+                    ex2 = {k: math.exp(v - max(s2.values())) for k, v in s2.items()}
+                    ex3 = {k: math.exp(v - max(s3.values())) for k, v in s3.items()}
+                    est_map = {}
+                    for cb in cbs:
+                        pr = 0.0
+                        for perm in itertools.permutations(cb):
+                            p1 = mp1[perm[0]]
+                            p2 = ex2[perm[1]] / sum(v for k, v in ex2.items() if k != perm[0])
+                            p3 = ex3[perm[2]] / sum(v for k, v in ex3.items() if k not in perm[:2])
+                            pr += p1 * p2 * p3
+                        est_map[tuple(cb)] = 0.75 / max(1e-6, pr)
+                    fset = frozenset(fin)
+                    if min(est_map.values()) >= 4.0:
+                        l2a_n += 1
+                        l2a_c += 600
+                        if any(frozenset(cb) == fset for cb in cbs):
+                            l2a_h += 1
+                            pay = int(r["trio_payout"])
+                            l2a_r += pay
+                            if pay < 600:
+                                l2a_trig += 1
+                        kept_ab75 = [cb for cb in cbs if est_map[tuple(cb)] >= 7.5]
+                        if kept_ab75:
+                            l2_taken = True
+                            l2ab75_n += 1
+                            c75 = len(kept_ab75) * 100
+                            l2ab75_c += c75
+                            if any(frozenset(cb) == fset for cb in kept_ab75):
+                                l2ab75_h += 1
+                                pay = int(r["trio_payout"])
+                                l2ab75_r += pay
+                                if pay < c75:
+                                    l2ab75_trig += 1
+                    kept_b = [cb for cb in cbs if est_map[tuple(cb)] >= 6.0]
+                    if kept_b:
+                        l2b_n += 1
+                        bc = len(kept_b) * 100
+                        l2b_c += bc
+                        if any(frozenset(cb) == fset for cb in kept_b):
+                            l2b_h += 1
+                            pay = int(r["trio_payout"])
+                            l2b_r += pay
+                            if pay < bc:
+                                l2b_trig += 1
+            if not l2_taken and r["seg"] == "中央_ダート":
+                l3_cands = []
+                for h in rk:
+                    hb = (ex1[h["hno"]] / z1) / max(1e-6, exm[h["hno"]] / zm)
+                    if 2.0 <= h["odds"] <= 12.0 and hb >= 1.05:
+                        l3_cands.append((hb, h))
+                l3_cands.sort(key=lambda x: (-x[0], x[1]["odds"]))
+                picks = [h for _, h in l3_cands[:2]]
+                if picks:
+                    l3_n += 1
+                    l3_c += len(picks) * 300
+                    ret3 = sum(int(round(h["odds"] * 300)) for h in picks if h["hno"] == fin[0])
+                    if ret3 > 0:
+                        l3_h += 1
+                    l3_r += ret3
 
     return {
         "n_ll": n_ll,
@@ -641,6 +673,10 @@ def evaluate_oos(te_races, ws, wm, pure_weights, feats):
         "l2a_hit_pct": round(l2a_h / l2a_n * 100, 1) if l2a_n else None,
         "l2a_roi_pct": round(l2a_r / l2a_c * 100, 1) if l2a_c else None,
         "l2a_trigami_pct": round(l2a_trig / l2a_h * 100, 1) if l2a_h else None,
+        "l2ab75_races": l2ab75_n,
+        "l2ab75_hit_pct": round(l2ab75_h / l2ab75_n * 100, 1) if l2ab75_n else None,
+        "l2ab75_roi_pct": round(l2ab75_r / l2ab75_c * 100, 1) if l2ab75_c else None,
+        "l2ab75_trigami_pct": round(l2ab75_trig / l2ab75_h * 100, 1) if l2ab75_h else None,
         "l2b_races": l2b_n,
         "l2b_hit_pct": round(l2b_h / l2b_n * 100, 1) if l2b_n else None,
         "l2b_roi_pct": round(l2b_r / l2b_c * 100, 1) if l2b_c else None,
@@ -648,6 +684,9 @@ def evaluate_oos(te_races, ws, wm, pure_weights, feats):
         "l1_win13_16_races": l1_n,
         "l1_win13_16_hit_pct": round(l1_h / l1_n * 100, 1) if l1_n else None,
         "l1_win13_16_roi_pct": round(l1_r / l1_c * 100, 1) if l1_c else None,
+        "l3_jra_d_races": l3_n,
+        "l3_jra_d_hit_pct": round(l3_h / l3_n * 100, 1) if l3_n else None,
+        "l3_jra_d_roi_pct": round(l3_r / l3_c * 100, 1) if l3_c else None,
         "pure_all_win_pct": round(pure_w / pure_n * 100, 1) if pure_n else None,
         "pure_all_top3_pct": round(pure_t3 / pure_n * 100, 1) if pure_n else None,
         "pure_all_win_roi_pct": round(pure_wret / (pure_n * 100) * 100, 1) if pure_n else None,
@@ -691,15 +730,17 @@ def main():
     oos_res = evaluate_oos(te, tr_w, tr_wm, tr_pure, FEATS)
     print(f"[OOS-EVAL] TrioLL: v36={oos_res['trio_ll']:.5f} vs Market={oos_res['mkt_trio_ll']:.5f} ({oos_res['trio_ll_diff']:+.5f})")
     print(f"[OOS-EVAL] WinLL : v36={oos_res['win_ll']:.5f} vs Market={oos_res['mkt_win_ll']:.5f} ({oos_res['win_ll_diff']:+.5f})")
-    print(f"[OOS-EVAL] Line2A: {oos_res['l2a_races']}R Hit={oos_res['l2a_hit_pct']}% ROI={oos_res['l2a_roi_pct']}% Trigami={oos_res['l2a_trigami_pct']}%")
-    print(f"[OOS-EVAL] Line1(1.3-1.6 Win): {oos_res['l1_win13_16_races']}R Hit={oos_res['l1_win13_16_hit_pct']}% ROI={oos_res['l1_win13_16_roi_pct']}%")
+    print(f"[OOS-EVAL] Line2A(6pt): {oos_res['l2a_races']}R Hit={oos_res['l2a_hit_pct']}% ROI={oos_res['l2a_roi_pct']}% Trigami={oos_res['l2a_trigami_pct']}%")
+    print(f"[OOS-EVAL] Line2AB75  : {oos_res['l2ab75_races']}R Hit={oos_res['l2ab75_hit_pct']}% ROI={oos_res['l2ab75_roi_pct']}% Trigami={oos_res['l2ab75_trigami_pct']}%")
+    print(f"[OOS-EVAL] Line3 JRA_D: {oos_res['l3_jra_d_races']}R Hit={oos_res['l3_jra_d_hit_pct']}% ROI={oos_res['l3_jra_d_roi_pct']}%")
+    print(f"[OOS-EVAL] Line1(Shdw): {oos_res['l1_win13_16_races']}R Hit={oos_res['l1_win13_16_hit_pct']}% ROI={oos_res['l1_win13_16_roi_pct']}%")
     print(f"[OOS-EVAL] PureML (form>=70%): {oos_res['pure_hf_races']}R Win={oos_res['pure_hf_win_pct']}% Top3={oos_res['pure_hf_top3_pct']}% WinROI={oos_res['pure_hf_win_roi_pct']}%")
 
     if args.oos_guard:
         if oos_res["trio_ll_diff"] >= 0 or oos_res["win_ll_diff"] >= 0:
-            print("[OOS-GUARD] REJECTED: v36 failed to beat Market DH on strict OOS. Keeping existing v35_model.json untouched.")
+            print("[OOS-GUARD] REJECTED: v36.4 failed to beat Market DH on strict OOS. Keeping existing v35_model.json untouched.")
             sys.exit(2)
-        print("[OOS-GUARD] PASSED: v36 strictly beats Market DH on BOTH OOS TrioLL and OOS WinLL.")
+        print("[OOS-GUARD] PASSED: v36.4 strictly beats Market DH on BOTH OOS TrioLL and OOS WinLL.")
 
     # 2) Fit production weights on ALL causal data up to latest settled date
     races_full = build_races(ts_max_date=None)
@@ -711,7 +752,7 @@ def main():
     now_jst = datetime.now(jst)
     tag_date = now_jst.strftime("%Y%m%d")
     model = {
-        "model_version": f"BAGEN_V36_DH_RESIDUAL_COURSE_PURE_{tag_date}",
+        "model_version": f"BAGEN_V36_4_F7_AB75_L3JRA_{tag_date}",
         "built_at": now_jst.isoformat(),
         "train_period": {
             "from": races_full[0]["date"],
@@ -752,7 +793,8 @@ def main():
         },
         "two_line_policy": {
             "line1": {
-                "name": "Line1 安定ライン（強本命1.3〜1.6倍・単勝のみ）",
+                "enabled": False,
+                "name": "Line1 安定ライン（v36.4シャドウ降格・赤字止血）",
                 "min_odds": 1.3,
                 "max_odds": 1.6,
                 "max_runners": 12,
@@ -761,7 +803,7 @@ def main():
                 "place_stake_yen": 0,
             },
             "line2": {
-                "name": "Line2 高配当ライン（v36軸3連複6点・案Aガチガチ除外）",
+                "name": "Line2 高配当ライン（v36.4 案A+B合体・3連複<7.5倍カット）",
                 "min_odds": 1.8,
                 "max_odds": 3.0,
                 "max_runners": 12,
@@ -769,8 +811,21 @@ def main():
                 "partners": 4,
                 "unit_stake_yen": 100,
                 "min_main_combo_est_odds": 4.0,
+                "min_combo_est_odds": 7.5,
                 "shadow_b_min_combo_est_odds": 6.0,
+                "drift_skip_steam_threshold": -0.18,
                 "trio_payout_rate": 0.75,
+            },
+            "line3": {
+                "enabled": True,
+                "name": "Line3 中央ダート狙い撃ち（v36.4 Boost単勝・最大2頭）",
+                "segments": ["中央_ダート"],
+                "min_odds": 2.0,
+                "max_odds": 12.0,
+                "min_boost": 1.05,
+                "max_picks": 2,
+                "unit_stake_yen": 300,
+                "drift_skip_steam_threshold": -0.18,
             },
             "excluded_surfaces": ["障害"],
             "excluded_courses": ["帯広"],
@@ -790,6 +845,13 @@ def main():
             "line2_a_oos_hit_pct": oos_res["l2a_hit_pct"],
             "line2_a_oos_roi_pct": oos_res["l2a_roi_pct"],
             "line2_a_oos_trigami_pct": oos_res["l2a_trigami_pct"],
+            "line2_ab75_oos_races": oos_res["l2ab75_races"],
+            "line2_ab75_oos_hit_pct": oos_res["l2ab75_hit_pct"],
+            "line2_ab75_oos_roi_pct": oos_res["l2ab75_roi_pct"],
+            "line2_ab75_oos_trigami_pct": oos_res["l2ab75_trigami_pct"],
+            "line3_jra_d_oos_races": oos_res["l3_jra_d_races"],
+            "line3_jra_d_oos_hit_pct": oos_res["l3_jra_d_hit_pct"],
+            "line3_jra_d_oos_roi_pct": oos_res["l3_jra_d_roi_pct"],
             "line2_b_shadow_oos_races": oos_res["l2b_races"],
             "line2_b_shadow_oos_hit_pct": oos_res["l2b_hit_pct"],
             "line2_b_shadow_oos_roi_pct": oos_res["l2b_roi_pct"],

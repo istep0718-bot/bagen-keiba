@@ -575,7 +575,7 @@ JST = timezone(timedelta(hours=9))
 NOW = datetime.now(JST)
 TODAY = NOW.strftime("%Y%m%d")
 TOMORROW = (NOW + timedelta(days=1)).strftime("%Y%m%d")
-ENGINE_VERSION = "BAGEN_36.3_LIVE_ODDS_STRICT_BRAKE"
+ENGINE_VERSION = "BAGEN_36.4_F7_AB75_L3JRA_DRIFT"
 V35_B_SHADOW_START_DATE = "2026-12-31"
 MAX_NEW_FORM_FETCHES = 48
 FORM_FETCHED_THIS_RUN = 0
@@ -590,7 +590,8 @@ SHUTUBA_PAST_RECOVERED_THIS_RUN = 0
 EARLY_ODDS_BY_RACE = {}
 LATEST_VALID_ODDS_BY_RACE = {}  # v36.2: 発売前切替/異常オッズ時の当日直近正常オッズ復元用
 SAME_DAY_TURF_BIAS_BY_COURSE = {}  # v36.2: 当日同場前半芝レースからのリアルタイム馬場バイアス
-DRIFT_WARN_STEAM_THRESHOLD = -0.10  # log(early_odds / cur_odds) < -0.10 (オッズ+10.5%以上上昇)
+DRIFT_WARN_STEAM_THRESHOLD = -0.10  # log(early_odds / cur_odds) < -0.10 (オッズ+10.5%以上上昇で警告)
+DRIFT_SKIP_STEAM_THRESHOLD = -0.18  # v36.4: log(early_odds / cur_odds) < -0.18 (+19.7%以上上昇で自動見送り)
 # v34.2: 調教師・騎手の人物データ（馬と同一方式: 14日キャッシュ＋実行あたり上限）
 MAX_NEW_PEOPLE_FETCHES = 32
 PEOPLE_FETCHED_THIS_RUN = 0
@@ -4017,6 +4018,13 @@ def apply_v35_scoring(runners, surface, venue):
                       and normalize_past_venue(r.get("course_text")) == venue]
             if len(c_fins) >= 2:
                 course_t3 = (sum(1 for f in c_fins if f <= 3) + 0.6) / (len(c_fins) + 2.0)
+        fin_pct = None
+        if rows:
+            fp_list = [r["finish"] / r["field_size"] for r in rows[:5]
+                       if isinstance(r.get("finish"), int) and r.get("field_size")]
+            if fp_list:
+                w_fp = [1.0 / (i + 1) for i in range(len(fp_list))]
+                fin_pct = sum(v * wi for v, wi in zip(fp_list, w_fp)) / sum(w_fp)
         post_pos = (hno - 1) / max(1, n_run - 1) - 0.5
         if venue in outer_venues:
             ovb = post_pos
@@ -4031,13 +4039,14 @@ def apply_v35_scoring(runners, surface, venue):
             "sire_score": h.get("sire_score"),
             "fc_ratio": fc_ratio,
             "course_t3": course_t3,
+            "fin_pct": fin_pct,
             "dist_short": 1.0 if (dist_diff is not None and dist_diff <= -0.5) else 0.0,
             "outer_venue_bias": ovb,
         }
 
     for fld, inv in (("time_med", False), ("last3f_dev", False),
                      ("sire_score", False), ("fc_ratio", True),
-                     ("course_t3", False)):
+                     ("course_t3", False), ("fin_pct", True)):
         vals = [f[fld] for f in feats.values() if f[fld] is not None]
         if len(vals) < 3:
             for f in feats.values():
@@ -4733,13 +4742,15 @@ def _estimate_trio_odds_dh(ranked, combos, payout_rate=0.75):
 
 
 def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=None):
-    """v36.1: Phase 1（止血見送り＋中央芝シャドウ専用化）＋ Phase 2（2ライン買い目）＋ 案A（ガチガチ戦見送り）本番生成。
-    - Line1 安定ライン（強本命・単勝のみ）: 軸オッズ 1.3〜1.6倍 & 12頭以下 & v36ブースト>=1.00
-      → 単勝500円（1.1〜1.2倍の超薄利および複勝トリガミを排除）
-    - Line2 高配当ライン（v36軸3連複6点・案A適用）: 軸オッズ 1.8〜3.0倍 & 12頭以下 & v36ブースト>=1.02
-      & 6点中の最安推定オッズ >= 4.0倍（案A: 本線推定<4.0倍のガチガチ戦は丸ごとSKIP）
-      → 3連複 1軸→相手4頭流し 6点×100円（計600円）
-    - 障害・帯広・中央芝（裏シャドウ専用）・13頭以上・オッズ未取得・3倍超の大混戦・1.6〜1.8帯・残差裏付け不足・ガチガチ戦は見送り。
+    """v36.4: 収益最大化2系統（Line2 案A+B合体 + Line3 中央ダートBoost単勝）＋嫌われ軸自動回避＋Line1赤字止血。
+    - Line2 高配当ライン（案A+B合体）: 軸オッズ 1.8〜3.0倍 & 12頭以下 & v36.4ブースト>=1.02
+      & 嫌われ軸自動回避（朝比+19.7%超上昇は自動見送り）
+      & 6点中の最安推定オッズ >= 4.0倍（案Aガチガチ除外）
+      & 個別推定オッズ < 7.5倍のトリガミ・薄利買い目をカットして残存点×100円
+    - Line3 中央ダート狙い撃ち（Boost単勝）: 中央ダート全頭数（13〜18頭含む・Line2非重複）
+      & 2.0〜12.0倍 & v36.4ブースト>=1.05（ドリフト除外）→ 上位最大2頭 単勝各300円
+    - Line1（1.3〜1.6倍単勝）: 2-Fold OOS 83%台で慢性赤字のため v36.4より本番見送り→裏シャドウ監視へ降格。
+    - 障害・帯広・中央芝（裏シャドウ専用）・オッズ未取得は見送り。
     """
     import itertools as _it
     if not verified or len(ranked) < 5:
@@ -4747,6 +4758,7 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
     policy = (V35_MODEL or {}).get("two_line_policy") or {}
     l1_cfg = policy.get("line1") or {}
     l2_cfg = policy.get("line2") or {}
+    l3_cfg = policy.get("line3") or {}
     excl_surfaces = set(policy.get("excluded_surfaces") or ("障害",))
     excl_courses = set(policy.get("excluded_courses") or ("帯広",))
     excl_segments = set(policy.get("excluded_segments") or ("中央_芝",))
@@ -4778,96 +4790,194 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
             out.append(item)
         return out
 
-    skip_flag = None
-    skip_reason = None
-    if surface in excl_surfaces or venue in excl_courses or not surface or surface == "未取得":
-        skip_flag = "v35_excluded_venue_surface"
-        skip_reason = "障害・ばんえい（帯広）・馬場未取得は見送り"
-    elif seg_key in excl_segments:
-        skip_flag = "v36_jra_turf_shadow_only" if seg_key == "中央_芝" else "v36_excluded_segment"
-        skip_reason = (
-            "中央芝は市場効率が高く残差優位未確認のため本番見送り（裏シャドウで継続監視）"
-            if seg_key == "中央_芝" else f"{seg_key}は本番見送り対象"
-        )
-    elif n_run > int(l2_cfg.get("max_runners", 12)):
-        skip_flag = "v35_runners_gt_12"
-        skip_reason = f"{n_run}頭立て（13頭以上は見送り）"
-    elif not v35_active or axis_odds is None or axis_boost is None:
-        skip_flag = "odds_missing_floor_unverified"
-        skip_reason = "オッズ未取得のためv35残差判定不可（見送り）"
-
+    l1_enabled = bool(l1_cfg.get("enabled", False))
     l1_min_o = float(l1_cfg.get("min_odds", 1.3))
     l1_max_o = float(l1_cfg.get("max_odds", 1.6))
     l1_min_b = float(l1_cfg.get("min_boost", 1.00))
+    l2_max_run = int(l2_cfg.get("max_runners", 12))
     l2_min_o = float(l2_cfg.get("min_odds", 1.8))
     l2_max_o = float(l2_cfg.get("max_odds", 3.0))
     l2_min_b = float(l2_cfg.get("min_boost", 1.02))
     l2_min_main_est = float(l2_cfg.get("min_main_combo_est_odds", 4.0))
+    l2_min_combo_est = float(l2_cfg.get("min_combo_est_odds", 7.5))
+    l2_drift_skip_thr = float(l2_cfg.get("drift_skip_steam_threshold", DRIFT_SKIP_STEAM_THRESHOLD))
     trio_payout_rate = float(l2_cfg.get("trio_payout_rate", 0.75))
 
-    # v36.0: 嫌われ軸（ドリフト馬）警告判定（朝オッズ比で+10.5%以上上昇）
+    l3_enabled = bool(l3_cfg.get("enabled", True))
+    l3_segments = set(l3_cfg.get("segments") or ("中央_ダート",))
+    l3_min_o = float(l3_cfg.get("min_odds", 2.0))
+    l3_max_o = float(l3_cfg.get("max_odds", 12.0))
+    l3_min_b = float(l3_cfg.get("min_boost", 1.05))
+    l3_max_picks = int(l3_cfg.get("max_picks", 2))
+    l3_unit_stake = int(l3_cfg.get("unit_stake_yen", 300))
+    l3_drift_skip_thr = float(l3_cfg.get("drift_skip_steam_threshold", DRIFT_SKIP_STEAM_THRESHOLD))
+
+    # v36.0/v36.4: 嫌われ軸（ドリフト馬）警告（+10.5%）および自動見送り（+19.7%）判定
     axis_early_odds = axis.get("early_odds")
     axis_odds_steam = axis.get("odds_steam")
     axis_drift_pct = axis.get("odds_drift_pct")
     drift_warning = bool(
         axis_odds_steam is not None and axis_odds_steam < DRIFT_WARN_STEAM_THRESHOLD
     )
+    drift_hard_skip = bool(
+        axis_odds_steam is not None and axis_odds_steam < l2_drift_skip_thr
+    )
 
-    # Determine Line 1 / Line 2 / Skip
+    skip_flag = None
+    skip_reason = None
+    hard_block = False
+    if surface in excl_surfaces or venue in excl_courses or not surface or surface == "未取得":
+        skip_flag = "v35_excluded_venue_surface"
+        skip_reason = "障害・ばんえい（帯広）・馬場未取得は見送り"
+        hard_block = True
+    elif seg_key in excl_segments:
+        skip_flag = "v36_jra_turf_shadow_only" if seg_key == "中央_芝" else "v36_excluded_segment"
+        skip_reason = (
+            "中央芝は市場効率が高く残差優位未確認のため本番見送り（裏シャドウで継続監視）"
+            if seg_key == "中央_芝" else f"{seg_key}は本番見送り対象"
+        )
+        hard_block = True
+    elif not v35_active or axis_odds is None or axis_boost is None:
+        skip_flag = "odds_missing_floor_unverified"
+        skip_reason = "オッズ未取得のためv36残差判定不可（見送り）"
+        hard_block = True
+
+    # Determine Line 2 / Line 1 / Line 3 / Skip
     v35_line = "SKIP"
     pattern = "SKIP"
-    label = "v36 見送り（参考買い目のみ）"
+    label = "v36.4 見送り（参考買い目のみ）"
     items = []
     l2_candidate = False
     l2_min_est = None
-    if skip_flag is None:
-        if l1_min_o <= axis_odds <= l1_max_o:
-            if axis_boost >= l1_min_b:
-                v35_line = "L1"
-                pattern = "L1"
-                w_st = int(l1_cfg.get("win_stake_yen", 500))
-                p_st = int(l1_cfg.get("place_stake_yen", 0))
-                label = l1_cfg.get("name") or (
-                    "Line1 安定ライン（強本命1.3〜1.6倍・単勝のみ）"
-                    if p_st <= 0 else "Line1 安定ライン（強本命・単複）"
-                )
-                raw_l1 = [("win", [a], w_st)]
-                if p_st > 0:
-                    raw_l1.append(("place", [a], p_st))
-                items = _mk_items(raw_l1)
-            else:
-                skip_flag = "v35_no_residual_edge"
-                skip_reason = f"強本命帯だがv36残差ブースト不足（{axis_boost:.3f} < {l1_min_b:.2f}）"
-        elif l2_min_o <= axis_odds < l2_max_o:
-            if axis_boost >= l2_min_b:
-                l2_candidate = True
-                combos = [sorted([a, x, y]) for x, y in _it.combinations(partners, 2)]
-                est_map = _estimate_trio_odds_dh(ranked, combos, payout_rate=trio_payout_rate)
-                l2_min_est = min(est_map.values()) if est_map else None
-                if l2_min_est is not None and l2_min_est < l2_min_main_est:
-                    skip_flag = "v35_chalk_trio_skip"
-                    skip_reason = (
-                        f"本線3連複推定{l2_min_est:.1f}倍 < {l2_min_main_est:.1f}倍"
-                        "（ガチガチ戦・案A見送り）")
+    l2_cut_count = 0
+    l2_kept_count = 0
+    l3_picks_nos = []
+    l1_shadow_cand = False
+    drift_skipped_meta = None
+
+    if not hard_block:
+        if n_run <= l2_max_run:
+            if l1_min_o <= axis_odds <= l1_max_o:
+                if axis_boost >= l1_min_b:
+                    l1_shadow_cand = True
+                    if not l1_enabled:
+                        skip_flag = "v36_l1_shadow_only"
+                        skip_reason = (
+                            f"Line1帯（単勝{axis_odds:.1f}倍）はOOS83%台で慢性赤字のため"
+                            "v36.4より本番見送り（裏シャドウ継続監視）"
+                        )
+                    elif drift_hard_skip:
+                        skip_flag = "v36_drift_axis_skip"
+                        dp_t = f"{axis_drift_pct:+.1f}%" if axis_drift_pct is not None else "+20%超"
+                        skip_reason = f"嫌われ軸ドリフト自動回避（朝{axis_early_odds:.1f}倍→現在{axis_odds:.1f}倍/{dp_t}）"
+                    else:
+                        v35_line = "L1"
+                        pattern = "L1"
+                        w_st = int(l1_cfg.get("win_stake_yen", 500))
+                        p_st = int(l1_cfg.get("place_stake_yen", 0))
+                        label = l1_cfg.get("name") or (
+                            "Line1 安定ライン（強本命1.3〜1.6倍・単勝のみ）"
+                            if p_st <= 0 else "Line1 安定ライン（強本命・単複）"
+                        )
+                        raw_l1 = [("win", [a], w_st)]
+                        if p_st > 0:
+                            raw_l1.append(("place", [a], p_st))
+                        items = _mk_items(raw_l1)
                 else:
-                    v35_line = "L2"
-                    pattern = "L2"
-                    label = l2_cfg.get("name") or "Line2 高配当ライン（v36軸3連複6点・案Aガチガチ除外）"
-                    u_st = int(l2_cfg.get("unit_stake_yen", 100))
-                    raw_trio = [("trio", cb, u_st) for cb in combos]
-                    items = _mk_items(raw_trio, est_map=est_map)
+                    skip_flag = "v35_no_residual_edge"
+                    skip_reason = f"強本命帯だがv36.4残差ブースト不足（{axis_boost:.3f} < {l1_min_b:.2f}）"
+            elif l2_min_o <= axis_odds < l2_max_o:
+                if axis_boost >= l2_min_b:
+                    l2_candidate = True
+                    combos = [sorted([a, x, y]) for x, y in _it.combinations(partners, 2)]
+                    est_map = _estimate_trio_odds_dh(ranked, combos, payout_rate=trio_payout_rate)
+                    l2_min_est = min(est_map.values()) if est_map else None
+                    if l2_min_est is not None and l2_min_est < l2_min_main_est:
+                        skip_flag = "v35_chalk_trio_skip"
+                        skip_reason = (
+                            f"本線3連複推定{l2_min_est:.1f}倍 < {l2_min_main_est:.1f}倍"
+                            "（ガチガチ戦・案A見送り）")
+                    else:
+                        kept_combos = [
+                            cb for cb in combos
+                            if (est_map.get(tuple(cb)) or 0.0) >= l2_min_combo_est
+                        ] if l2_min_combo_est > 0 else list(combos)
+                        l2_kept_count = len(kept_combos)
+                        l2_cut_count = len(combos) - l2_kept_count
+                        if not kept_combos:
+                            skip_flag = "v36_l2_all_cut_skip"
+                            skip_reason = (
+                                f"全6点の推定3連複が{l2_min_combo_est:.1f}倍未満"
+                                "（トリガミ・薄利のみのため自動見送り）")
+                        elif drift_hard_skip:
+                            skip_flag = "v36_drift_axis_skip"
+                            dp_t = f"{axis_drift_pct:+.1f}%" if axis_drift_pct is not None else "+20%超"
+                            skip_reason = (
+                                f"嫌われ軸ドリフト自動回避（朝{axis_early_odds:.1f}倍→現在{axis_odds:.1f}倍/{dp_t}）")
+                            drift_skipped_meta = {
+                                "line": "L2",
+                                "combos": kept_combos,
+                                "cost_yen": len(kept_combos) * int(l2_cfg.get("unit_stake_yen", 100)),
+                                "axis_early_odds": axis_early_odds,
+                                "axis_odds": axis_odds,
+                                "axis_odds_steam": axis_odds_steam,
+                            }
+                        else:
+                            v35_line = "L2"
+                            pattern = "L2"
+                            label = l2_cfg.get("name") or (
+                                f"Line2 高配当ライン（v36.4 案A+B合体・<{l2_min_combo_est:.1f}倍カット・{len(kept_combos)}点）"
+                            )
+                            u_st = int(l2_cfg.get("unit_stake_yen", 100))
+                            raw_trio = [("trio", cb, u_st) for cb in kept_combos]
+                            items = _mk_items(raw_trio, est_map=est_map)
+                else:
+                    skip_flag = "v35_no_residual_edge"
+                    skip_reason = f"v36.4残差ブースト不足（{axis_boost:.3f} < {l2_min_b:.2f}）"
+            elif axis_odds < l1_min_o:
+                skip_flag = "v35_too_short_odds"
+                skip_reason = f"単勝{axis_odds:.1f}倍は超薄利のため見送り"
+            elif l1_max_o < axis_odds < l2_min_o:
+                skip_flag = "v35_deadzone_odds"
+                skip_reason = f"軸オッズ{axis_odds:.1f}倍（{l1_max_o:.1f}〜{l2_min_o:.1f}倍の谷間帯は見送り）"
             else:
-                skip_flag = "v35_no_residual_edge"
-                skip_reason = f"v36残差ブースト不足（{axis_boost:.3f} < {l2_min_b:.2f}）"
-        elif axis_odds < l1_min_o:
-            skip_flag = "v35_too_short_odds"
-            skip_reason = f"単勝{axis_odds:.1f}倍は超薄利のため見送り（Line1下限{l1_min_o:.1f}倍）"
-        elif l1_max_o < axis_odds < l2_min_o:
-            skip_flag = "v35_deadzone_odds"
-            skip_reason = f"軸オッズ{axis_odds:.1f}倍（{l1_max_o:.1f}〜{l2_min_o:.1f}倍の谷間帯は見送り）"
+                skip_flag = "v35_chaos_odds"
+                skip_reason = f"軸オッズ{axis_odds:.1f}倍（{l2_max_o:.1f}倍以上の混戦は見送り）"
         else:
-            skip_flag = "v35_chaos_odds"
-            skip_reason = f"軸オッズ{axis_odds:.1f}倍（{l2_max_o:.1f}倍以上の混戦は見送り）"
+            skip_flag = "v35_runners_gt_12"
+            skip_reason = f"{n_run}頭立て（13頭以上は見送り）"
+
+        # Line3 中央ダート Boost単勝（Line2/Line1非対象レース・13〜18頭多頭数含む）
+        if v35_line == "SKIP" and l3_enabled and seg_key in l3_segments:
+            l3_cands = []
+            for h in ranked:
+                ho = h.get("odds")
+                hb = h.get("v35_boost")
+                hs = h.get("odds_steam")
+                if (isinstance(ho, (int, float)) and l3_min_o <= ho <= l3_max_o
+                        and isinstance(hb, (int, float)) and hb >= l3_min_b):
+                    if hs is not None and hs < l3_drift_skip_thr:
+                        continue
+                    l3_cands.append(h)
+            l3_cands.sort(key=lambda h: (-float(h["v35_boost"]), float(h["odds"]), int(h["horse_no"])))
+            l3_picks = l3_cands[:max(1, l3_max_picks)]
+            if l3_picks:
+                v35_line = "L3"
+                pattern = "L3"
+                skip_flag = None
+                skip_reason = None
+                l3_picks_nos = [h["horse_no"] for h in l3_picks]
+                top_l3 = l3_picks[0]
+                axis_boost = top_l3.get("v35_boost")
+                axis_early_odds = top_l3.get("early_odds")
+                axis_odds_steam = top_l3.get("odds_steam")
+                axis_drift_pct = top_l3.get("odds_drift_pct")
+                drift_warning = bool(
+                    axis_odds_steam is not None and axis_odds_steam < DRIFT_WARN_STEAM_THRESHOLD
+                )
+                label = l3_cfg.get("name") or f"Line3 中央ダート狙い撃ち（v36.4 Boost単勝・{len(l3_picks)}頭）"
+                raw_l3 = [("win", [h["horse_no"]], l3_unit_stake) for h in l3_picks]
+                items = _mk_items(raw_l3)
 
     if not items:
         # 参考表示用の最小買い目（skip_flag が立つため公式購入・精算からは除外）
@@ -4875,21 +4985,29 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
 
     cost = sum(x["stake_yen"] for x in items)
     drift_txt = (
-        f" ⚠嫌われ軸警告(朝{axis_early_odds:.1f}倍→現在{axis_odds:.1f}倍/{axis_drift_pct:+.1f}%)"
-        if (drift_warning and axis_early_odds is not None and axis_odds is not None and axis_drift_pct is not None)
+        f" ⚠嫌われ軸警告(朝{axis_early_odds:.1f}倍→現在{(ranked[0]['odds'] if v35_line != 'L3' else next((h['odds'] for h in ranked if h['horse_no']==l3_picks_nos[0]), axis_odds)):.1f}倍/{axis_drift_pct:+.1f}%)"
+        if (drift_warning and axis_early_odds is not None and axis_drift_pct is not None)
         else ""
     )
     if v35_line == "L1":
         has_place = any(x["type"] == "place" for x in items)
-        l1_desc = "単勝＋複勝で的中率と日次安定を重視。" if has_place else "単勝500円のみ（1.1〜1.2倍の超薄利＆複勝トリガミを排除）。"
-        note = (f"v36 Line1（安定ライン）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
+        l1_desc = "単勝＋複勝で的中率と日次安定を重視。" if has_place else "単勝500円のみ。"
+        note = (f"v36.4 Line1: 軸{a}番 単勝{axis_odds:.1f}倍 / "
                 f"残差ブースト{axis_boost:.3f}倍。{l1_desc}{drift_txt}")
     elif v35_line == "L2":
-        est_txt = f" / 本線推定{l2_min_est:.1f}倍(>=4.0倍クリア)" if l2_min_est is not None else ""
-        note = (f"v36 Line2（高配当ライン・案A適用）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
-                f"残差ブースト{axis_boost:.3f}倍{est_txt}。上位5頭の3連複1軸流し6点。{drift_txt}")
+        est_txt = f" / 本線推定{l2_min_est:.1f}倍(>=4.0倍)" if l2_min_est is not None else ""
+        cut_txt = f"・<{l2_min_combo_est:.1f}倍のトリガミ/薄利{l2_cut_count}点カット→{l2_kept_count}点" if l2_cut_count > 0 else f"・全{l2_kept_count}点採用"
+        note = (f"v36.4 Line2（案A+B合体）: 軸{a}番 単勝{axis_odds:.1f}倍 / "
+                f"残差ブースト{axis_boost:.3f}倍{est_txt}{cut_txt}。{drift_txt}")
+    elif v35_line == "L3":
+        p_txt = "・".join(
+            f"{h['horse_no']}番({h['odds']:.1f}倍/B{h['v35_boost']:.3f})"
+            for h in ranked if h["horse_no"] in l3_picks_nos
+        )
+        note = (f"v36.4 Line3（中央ダートBoost単勝）: {p_txt} 各{l3_unit_stake}円（計{cost}円）。"
+                f"2-Fold OOS 145.2%の狙い撃ち枠。{drift_txt}")
     else:
-        note = f"v36見送り（{skip_reason}）。買わないレースとして記録。"
+        note = f"v36.4見送り（{skip_reason}）。買わないレースとして記録。"
 
     ticket = {
         "pattern_type": pattern,
@@ -4898,6 +5016,12 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
         "v35_axis_boost": axis_boost,
         "v35_l2_candidate": l2_candidate,
         "v35_l2_min_est_odds": l2_min_est,
+        "v35_l2_cut_count": l2_cut_count,
+        "v35_l2_kept_count": l2_kept_count,
+        "v35_l2_min_combo_est": l2_min_combo_est if l2_candidate else None,
+        "v35_l3_picks": l3_picks_nos or None,
+        "v36_l1_shadow_cand": l1_shadow_cand,
+        "v36_drift_skipped_meta": drift_skipped_meta,
         "drift_warning": drift_warning,
         "axis_early_odds": axis_early_odds,
         "axis_odds_steam": axis_odds_steam,
@@ -4906,7 +5030,7 @@ def build_v35_two_line_tickets(ranked, verified, kind=None, surface=None, venue=
         "lines": [x["label"] for x in items],
         "line_items": items,
         "note": note,
-        "guard_version": "BAGEN_V36_1_JRA_GUARD_SHADOW",
+        "guard_version": "BAGEN_V36_4_F7_AB75_L3JRA_DRIFT",
         "floor_met": skip_flag is None,
         "skip_flag": skip_flag,
         "skip_reason": skip_reason,
@@ -5226,15 +5350,28 @@ def _strict_gap_axis(race):
             return None, None
     return float(hs[0]["score"]) - float(hs[1]["score"]), hs[0]
 
-def _strict_eligible(race):
+def _strict_target_horse(race, tk=None):
+    """L3（中央ダートBoost単勝）時は筆頭ピック馬を、それ以外は指数1位軸馬を返す。"""
     gap, axis = _strict_gap_axis(race)
+    tk = tk if isinstance(tk, dict) else (((race.get("tickets") or [{}])[0] or {}) if race.get("tickets") else {})
+    if tk.get("v35_line") == "L3" and tk.get("v35_l3_picks"):
+        p0 = tk["v35_l3_picks"][0]
+        for pool in (race.get("horses") or [], race.get("top5") or []):
+            for h in pool:
+                if isinstance(h, dict) and h.get("horse_no") == p0:
+                    return gap, h
+    return gap, axis
+
+
+def _strict_eligible(race):
+    tk = ((race.get("tickets") or [{}])[0] or {}) if race.get("tickets") else {}
+    gap, axis = _strict_target_horse(race, tk)
     if race.get("bet_eligible") is False:
         return False, gap, axis
-    tk = ((race.get("tickets") or [{}])[0] or {}) if race.get("tickets") else {}
     if tk.get("skip_flag") or tk.get("floor_met") is False:
         return False, gap, axis
-    # v35 2-line レース（L1/L2）は残差ブースト判定を通過しているためそのまま厳選候補
-    if tk.get("v35_line") in ("L1", "L2"):
+    # v36.4 ライン（L2 案A+B合体 / L3 中央ダートBoost単勝 / L1）は残差ブースト判定を通過しているためそのまま厳選候補
+    if tk.get("v35_line") in ("L1", "L2", "L3"):
         return True, (gap if gap is not None else 0.0), axis
     if gap is None or gap < 1:
         return False, gap, axis
@@ -5263,9 +5400,9 @@ def _select_strict_entries(races):
             if boost is None and isinstance(axis, dict):
                 boost = axis.get("v35_boost")
             v35_line = tk.get("v35_line") or ""
-            # v35は回収率最上位のL2（高配当3連複6点）を最優先し、残枠をL1（安定単複）で埋める。
-            # 各ライン内は残差ブースト降順→スコア差降順。
-            line_prio = 2 if v35_line == "L2" else (1 if v35_line == "L1" else 0)
+            # v36.4は収益最上位のL2（案A+B合体3連複）とL3（中央ダートBoost単勝）を最優先し、
+            # 各ライン内は残差ブースト降順→スコア差降順で💎1位〜🥉6位を決定。
+            line_prio = 2 if v35_line in ("L2", "L3") else (1 if v35_line == "L1" else 0)
             sort_key = (
                 line_prio,
                 float(boost) if boost is not None else 0.0,
@@ -5297,14 +5434,14 @@ def _select_strict_entries(races):
 
 
 def _eval_strict_brake(race, fixed_info):
-    """v36.3: 厳選固定後に実オッズ変動で条件割れ・大幅ドリフト・軸交代が起きた場合、
+    """v36.3/v36.4: 厳選固定後に実オッズ変動で条件割れ・大幅ドリフト・軸交代が起きた場合、
     自動ブレーキフラグ（strict_brake / strict_brake_reasons）を立てて事故購入を止血する。"""
     reasons = []
     tk = ((race.get("tickets") or [{}])[0] or {}) if race.get("tickets") else {}
     if tk.get("skip_flag") or tk.get("floor_met") is False or race.get("bet_eligible") is False:
         sr = tk.get("skip_reason") or tk.get("skip_flag") or "購入条件割れ"
         reasons.append(f"実オッズで見送り転換（{sr}）")
-    _gap, cur_ax = _strict_gap_axis(race)
+    _gap, cur_ax = _strict_target_horse(race, tk)
     fx_no = (fixed_info or {}).get("axis_horse_no")
     fx_name = (fixed_info or {}).get("axis_name") or ""
     fx_odds = (fixed_info or {}).get("axis_odds_at_fix")
@@ -5387,7 +5524,7 @@ def apply_strict_fixed(history, today_races, tomorrow_races=None):
                     "fixed_at": NOW.isoformat(),
                     "odds_mode": "live_sales_odds" if live_cnt >= len(races_today) * 0.5 else "fallback_noon",
                     "live_odds_races": live_cnt,
-                    "rule": "v36.3 実発売オッズ確定後固定（L2案A優先 / L1安定）・最大6＋直前自動ブレーキ",
+                    "rule": "v36.4 実発売オッズ確定後固定（L2案A+B合体 / L3中央ダートBoost単勝）・最大6＋直前自動ブレーキ",
                     "race_ids": [e["race_id"] for e in entries],
                     "races": entries,
                     "pool_races": len(races_today),
@@ -6001,7 +6138,7 @@ def settle_tickets(tickets, finishes, payouts):
                 missing_hit_payout = True
         if typ == "win" and finish_hit:
             win_hit = True
-            win_return = ret
+            win_return += ret
         total += ret
         settled.append({
             "label": line.get("label", ""), "type": typ, "horses": hs,
@@ -6402,7 +6539,7 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
     if pace_clear:
         reasons.append("展開の読みが立つ（単騎逃げまたは逃げ型多数）")
     _v35_line = tickets[0].get("v35_line") if tickets else None
-    if _v35_line == "L2":
+    if _v35_line in ("L2", "L3"):
         race_grade = "注目レース"
     elif _v35_line == "L1":
         race_grade = "注目レース"
@@ -6416,19 +6553,19 @@ def parse_race(page, rid, source, date_iso, is_tomorrow):
         race_grade = "データ不足・様子見"
     recommended = bool(
         verified and len(ranked) >= 5
-        and (_v35_line in ("L1", "L2")
+        and (_v35_line in ("L1", "L2", "L3")
              or rno == 11
              or (candidate_mode == "odds_based" and (len(outsiders) >= 2 or len(longshots) >= 1))
              or (candidate_mode == "heuristic_no_odds" and len(outsiders) >= 3)))
-    # v35.0: 2ライン判定（L1/L2）が通過したレースのみ公式ベット対象とする
+    # v36.4: 本番ライン（L2 案A+B合体 / L3 中央ダートBoost単勝 / L1）が通過したレースのみ公式ベット対象とする
     _guard_skip = tickets[0].get("skip_flag") if tickets else "v35_no_tickets"
     _guard_reason = tickets[0].get("skip_reason") if tickets else "買い目未生成"
-    if _v35_line in ("L1", "L2") and not _guard_skip and verified:
+    if _v35_line in ("L1", "L2", "L3") and not _guard_skip and verified:
         bet_eligible = True
         gate_reasons = []
     else:
         bet_eligible = False
-        gate_reasons = [f"v35見送り:{_guard_reason or _guard_skip}"]
+        gate_reasons = [f"v36見送り:{_guard_reason or _guard_skip}"]
     # v34.7: 「超おすすめ」は追加条件（ゲート通過・信頼度90台・9〜12頭）を
     # 全て満たす場合に限る。満たさなければ「注目レース」に落とす。
     # ゲートは「データ不足・様子見」判定でのみ grade を見るため、この降格で
@@ -6674,23 +6811,42 @@ def save_history_file(history):
     除外する。呼び出し側の history dict 自体は変更しない。
     """
     payload = {k: v for k, v in history.items() if k not in CACHE_KEYS}
-    # 2026-12-15 整理: 精算済みで14日以上前のレースは重い中間記録を落とす
-    # (集計に必要な settled_lines / 各shadow精算 / frozen_prediction.all_horses は保持)
+    # 2026-12-15 / v36.4 容量整理:
+    # - 廃止済みv34系シャドウ・精算辞書（17キー・計約20MB）は精算済み＆3日超前の履歴から除去
+    # - 14日超前の精算済みレースは重い中間スナップショット（odds_snapshots / last_top6 / top5重複）を除去
+    # - 集計・ML再学習に必要な settled_lines / frozen_prediction.all_horses / last_odds /
+    #   payouts_settled / trio_payout / v35_b_shadow* / dream_frame* / occult_frame* は完全保持
     try:
         import datetime as _dt
         cutoff = (_dt.date.today() - _dt.timedelta(days=14)).isoformat()
-        heavy = ("odds_snapshots", "phase1_sel_tickets", "stake_shadow",
-                 "alloc_d", "kind_pattern_shadow", "hybrid_shadow_tickets",
-                 "hybrid_shadow_meta", "last_top6")
+        retired_cutoff = (_dt.date.today() - _dt.timedelta(days=3)).isoformat()
+        retired_v34 = {
+            "phase1_sel_tickets", "phase1_sel_settlement",
+            "kind_pattern_shadow", "kind_pattern_shadow_settlement",
+            "stake_shadow", "stake_shadow_settlement",
+            "alloc_d", "alloc_d_settlement",
+            "hybrid_shadow_tickets", "hybrid_shadow_meta", "hybrid_shadow_settlement",
+            "trifecta_challenge", "trifecta_challenge_settlement",
+            "floor_tilt_shadow", "floor_tilt_settlement",
+            "p2a_trio_conc_shadow", "p2a_trio_conc_settlement",
+        }
+        heavy_14d = {"odds_snapshots", "last_top6"}
         snaps = payload.get("snapshots") or {}
         payload["snapshots"] = {}
         for rid, snap in snaps.items():
-            if (isinstance(snap, dict) and snap.get("settlement_complete")
-                    and (snap.get("date") or "") < cutoff):
-                snap = {k: v for k, v in snap.items() if k not in heavy}
-                fp = snap.get("frozen_prediction")
-                if isinstance(fp, dict) and "top5" in fp and fp.get("all_horses"):
-                    snap["frozen_prediction"] = {k: v for k, v in fp.items() if k != "top5"}
+            if isinstance(snap, dict) and snap.get("settlement_complete"):
+                sdt = str(snap.get("date") or "")
+                drop = set()
+                if sdt < retired_cutoff:
+                    drop |= retired_v34
+                if sdt < cutoff:
+                    drop |= heavy_14d
+                if drop:
+                    snap = {k: v for k, v in snap.items() if k not in drop}
+                if sdt < cutoff:
+                    fp = snap.get("frozen_prediction")
+                    if isinstance(fp, dict) and "top5" in fp and fp.get("all_horses"):
+                        snap["frozen_prediction"] = {k: v for k, v in fp.items() if k != "top5"}
             payload["snapshots"][rid] = snap
     except Exception:
         pass
@@ -11999,7 +12155,8 @@ def compute_v35_ab_comparison(snapshots):
         pt = str(s.get("post_time") or "")
         rid = str(s.get("race_id") or "")
         fp_tk = ((s.get("frozen_prediction") or {}).get("tickets") or {})
-        v35_line = fp_tk.get("v35_line") or s.get("pattern_type")
+        _pt_live = s.get("pattern_type")
+        v35_line = _pt_live if _pt_live in ("L1", "L2", "L3") else (fp_tk.get("v35_line") or _pt_live)
         has_v35_a = (
             s.get("bet_eligible") is not False
             and v35_line == "L2"
@@ -12041,15 +12198,15 @@ def compute_v35_ab_comparison(snapshots):
 
 
 def compute_v35_shadow_lab(snapshots):
-    """v36.1 裏モード統合ラボ（前方計測専用・精鋭8計測＋日次グラフ）:
-    1. line2_trigami_matrix: 案A本番 / 案B(<6.0) / 案A+B合体 / 案B強化(<7.5) / 案A見送り分での案B
-    2. line1_shadow_matrix: Line1本番 / 単勝のみ(1.1-1.6) / 1.3-1.6倍単勝のみ / 旧単複(500+300)比較
-    3. pure_disagree_shadow: Line2候補における「オッズ1位 != 馬玄純粋ML1位」vs「一致」
+    """v36.4 裏モード統合ラボ（前方計測専用・精鋭8計測＋日次グラフ）:
+    1. line2_trigami_matrix: Line2本番(案A+B合体<7.5) / 案B(<6.0) / 案A+B(<6.0) / 案B強化(<7.5) / 案A見送り分での案B
+    2. line1_shadow_matrix: Line1実精算＋v36.4シャドウ降格後の1.3-1.6単勝仮想成績 / 旧単複(500+300)比較
+    3. pure_disagree_shadow: Line2候補における「オッズ1位 != 馬玄純粋1位」vs「一致」
     4. clv_steam_monitor: 予想時オッズ vs 最終オッズのCLV（売れ込み率）＆スチーム/ドリフト馬成績
-    5. venue_surface_matrix: 開催場×馬場別・種別×馬場別のv35/v36本番成績（苦手場の止血監視）
-    6. drift_filter_shadow: 案A本番における「嫌われ軸（ドリフト）除外」vs「ドリフト組のみ」比較
+    5. venue_surface_matrix: 開催場×馬場別・種別×馬場別のv35/v36本番成績（L1/L2/L3）
+    6. drift_filter_shadow: 嫌われ軸回避 vs ドリフト組（自動見送り分の仮想成績も含め継続監視）
     7. pure_value_shadow: 純粋ML乖離穴馬（純粋1-2位×市場4人気以下）の単勝・複勝・ワイド別枠検証
-    8. jra_shadow_lab: 中央競馬専用シャドウ（中央ダートBoost単複・3連複10点＆本番除外した中央芝の継続監視）
+    8. jra_shadow_lab: 中央競馬専用ラボ（Line3中央ダートBoost単勝実精算＋全頭シャドウ＋中央芝継続監視）
     9. daily_series: 日次累積損益グラフ用データ"""
     import itertools as _it
 
@@ -12137,9 +12294,10 @@ def compute_v35_shadow_lab(snapshots):
             out[dt] = cum
         return out
 
-    a_prod, b_cut6, ab_combo, b_cut75, b_on_a_skip = [], [], [], [], []
+    a_prod, b_cut6, ab_combo, b_cut75, ab_cut75, b_on_a_skip = [], [], [], [], [], []
     a_no_drift, a_drifted_only, a_all_drift_checked = [], [], []
     l1_prod, l1_win_only, l1_win_13_16, l1_legacy_wp = [], [], [], []
+    l3_prod = []
     disagree_l2, agree_l2 = [], []
     pv_win, pv_place, pv_wide = [], [], []
     jra_dirt_bw, jra_dirt_bw_gt12, jra_dirt_bp = [], [], []
@@ -12167,9 +12325,11 @@ def compute_v35_shadow_lab(snapshots):
         fin = s.get("result_finishes") or []
         lo = s.get("last_odds") or {}
         psettled = s.get("payouts_settled") or {}
-        v35_line = fp_tk.get("v35_line") or s.get("pattern_type")
+        # v36.4 Fix: 発走直前に昇格して実際に精算された pattern_type（L1/L2/L3）を優先し公式台帳と完全一致させる
+        _pt_live = s.get("pattern_type")
+        v35_line = _pt_live if _pt_live in ("L1", "L2", "L3") else (fp_tk.get("v35_line") or _pt_live)
         ev = str(s.get("engine_version") or "")
-        is_v35 = ev.startswith(("BAGEN_35", "BAGEN_36")) or fp_tk.get("v35_line") in ("L1", "L2", "SKIP")
+        is_v35 = ev.startswith(("BAGEN_35", "BAGEN_36")) or v35_line in ("L1", "L2", "L3", "SKIP")
         if not is_v35:
             continue
 
@@ -12213,6 +12373,20 @@ def compute_v35_shadow_lab(snapshots):
                 else:
                     # 変動未観測（1スナップのみ等）は警告なし側にも集計
                     a_no_drift.append(rec_a)
+        elif (fp_tk.get("skip_flag") == "v36_drift_axis_skip"
+              and isinstance(fp_tk.get("v36_drift_skipped_meta"), dict)
+              and len(fin) >= 3 and s.get("trio_payout") is not None):
+            # v36.4 自動回避した嫌われ軸レースの仮想成績を継続追跡（回避でどれだけ助かったか検証）
+            dmeta = fp_tk["v36_drift_skipped_meta"]
+            dcbs = dmeta.get("combos") or []
+            dc = safe_int(dmeta.get("cost_yen"), len(dcbs) * 100)
+            if dcbs and dc > 0:
+                fset_d = frozenset(fin[:3])
+                dr = int(s["trio_payout"]) if any(frozenset(cb) == fset_d for cb in dcbs) else 0
+                rec_ds = (dt, pt, rid, dc, dr)
+                a_drifted_only.append(rec_ds)
+                a_all_drift_checked.append(rec_ds)
+                dates.append(dt)
 
         bs = s.get("v35_b_shadow") or []
         bst = s.get("v35_b_shadow_settlement") or {}
@@ -12228,7 +12402,7 @@ def compute_v35_shadow_lab(snapshots):
                     b_on_a_skip.append(rec)
                 else:
                     ab_combo.append(rec)
-            # 案B強化 (<7.5倍カット): line_items の est_odds と公式 trio_payout から厳密精算
+            # 案B強化 (<7.5倍カット) ＆ 案A+B合体(<7.5倍カット): line_items の est_odds と公式 trio_payout から厳密精算
             tpay = s.get("trio_payout")
             if len(fin) >= 3 and tpay is not None:
                 fset = frozenset(fin[:3])
@@ -12238,9 +12412,12 @@ def compute_v35_shadow_lab(snapshots):
                     c75 = sum(safe_int(it.get("stake_yen"), 100) for it in kept75)
                     hit75 = any(frozenset(it.get("horses") or []) == fset for it in kept75)
                     r75 = int(tpay) if hit75 else 0
-                    b_cut75.append((dt, pt, rid, c75, r75))
+                    rec75 = (dt, pt, rid, c75, r75)
+                    b_cut75.append(rec75)
+                    if not b0.get("a_skipped"):
+                        ab_cut75.append(rec75)
 
-        # 2) Line1 改善シャドウ（本番 vs 単勝のみ vs 1.3-1.6単勝のみ vs 旧単複比較）
+        # 2) Line1 改善シャドウ（実精算＋v36.4シャドウ降格後の仮想1.3-1.6単勝500円を継続計測）
         if s.get("bet_eligible") is not False and v35_line == "L1" and s.get("all_bet_return") is not None:
             c1 = safe_int(s.get("cost"), 0)
             r1 = safe_int(s.get("all_bet_return"), 0)
@@ -12274,6 +12451,30 @@ def compute_v35_shadow_lab(snapshots):
                 elif isinstance(psettled.get("place"), dict) and ax_no1 is not None and len(fin) >= 3:
                     ppay = safe_int(psettled["place"].get(str(ax_no1)), 0) if ax_no1 in fin[:3] else 0
                     l1_legacy_wp.append((dt, pt, rid, wc + 300, wr + ppay * 3))
+        elif (fp_tk.get("skip_flag") == "v36_l1_shadow_only" or fp_tk.get("v36_l1_shadow_cand")) and fin:
+            top1 = (fp.get("top5") or ah or [{}])[0] or {}
+            ax_no1 = top1.get("horse_no")
+            ax_odds = lo.get(str(ax_no1)) or top1.get("odds")
+            if isinstance(ax_no1, int) and isinstance(ax_odds, (int, float)) and ax_odds > 0:
+                w_map1 = psettled.get("win") if isinstance(psettled.get("win"), dict) else None
+                if ax_no1 == fin[0]:
+                    wr = safe_int(w_map1.get(str(ax_no1)), 0) * 5 if (w_map1 and str(ax_no1) in w_map1) else int(round(float(ax_odds) * 500))
+                else:
+                    wr = 0
+                l1_win_13_16.append((dt, pt, rid, 500, wr))
+                l1_win_only.append((dt, pt, rid, 500, wr))
+                dates.append(dt)
+                if isinstance(psettled.get("place"), dict) and len(fin) >= 3:
+                    ppay = safe_int(psettled["place"].get(str(ax_no1)), 0) if ax_no1 in fin[:3] else 0
+                    l1_legacy_wp.append((dt, pt, rid, 800, wr + ppay * 3))
+
+        # 2b) Line3 中央ダートBoost単勝 実精算
+        if s.get("bet_eligible") is not False and v35_line == "L3" and s.get("all_bet_return") is not None:
+            c3 = safe_int(s.get("cost"), 0)
+            r3 = safe_int(s.get("all_bet_return"), 0)
+            if c3 > 0:
+                l3_prod.append((dt, pt, rid, c3, r3))
+                dates.append(dt)
 
         # 3) 純粋ML不一致シャドウ（L2候補でオッズ1位 != 馬玄純粋1位）
         is_l2_cand = bool(fp_tk.get("v35_l2_candidate") or v35_line == "L2" or bs)
@@ -12335,8 +12536,8 @@ def compute_v35_shadow_lab(snapshots):
                         if hno in fset:
                             drift_b["top3"] += 1
 
-        # 5) 開催場×馬場別・種別×馬場別 本番成績
-        if s.get("bet_eligible") is not False and v35_line in ("L1", "L2") and s.get("all_bet_return") is not None:
+        # 5) 開催場×馬場別・種別×馬場別 本番成績（L1/L2/L3全ライン対応）
+        if s.get("bet_eligible") is not False and v35_line in ("L1", "L2", "L3") and s.get("all_bet_return") is not None:
             cv = safe_int(s.get("cost"), 0)
             rv = safe_int(s.get("all_bet_return"), 0)
             if cv > 0:
@@ -12498,15 +12699,17 @@ def compute_v35_shadow_lab(snapshots):
     cn = clv_axis["n"]
     all_days = sorted({
         *(_daily_cum(a_prod).keys()), *(_daily_cum(b_cut6).keys()),
-        *(_daily_cum(ab_combo).keys()), *(_daily_cum(l1_prod).keys()),
-        *(_daily_cum(l1_win_13_16).keys()),
+        *(_daily_cum(ab_combo).keys()), *(_daily_cum(ab_cut75).keys()),
+        *(_daily_cum(l1_prod).keys()), *(_daily_cum(l1_win_13_16).keys()),
+        *(_daily_cum(l3_prod).keys()),
     })
     return {
-        "schema": "bagen_v36_shadow_lab_v2",
+        "schema": "bagen_v36_shadow_lab_v3",
         "start_date": V35_B_SHADOW_START_DATE,
         "period": {"from": min(dates) if dates else None, "to": max(dates) if dates else None},
         "line2_trigami_matrix": {
             "a_prod": _agg(a_prod),
+            "ab_cut75": _agg(ab_cut75),
             "b_cut6": _agg(b_cut6),
             "ab_combo": _agg(ab_combo),
             "b_cut75": _agg(b_cut75),
@@ -12528,6 +12731,7 @@ def compute_v35_shadow_lab(snapshots):
         },
         "drift_filter_shadow": {
             "threshold_steam": DRIFT_WARN_STEAM_THRESHOLD,
+            "skip_threshold_steam": DRIFT_SKIP_STEAM_THRESHOLD,
             "a_all": _agg(a_prod),
             "a_no_drift": _agg(a_no_drift),
             "a_drifted_only": _agg(a_drifted_only),
@@ -12546,6 +12750,7 @@ def compute_v35_shadow_lab(snapshots):
         },
         "jra_shadow_lab": {
             "observed_races": jra_obs,
+            "line3_prod": _agg(l3_prod),
             "dirt_boost_win_100": _agg_picks(jra_dirt_bw),
             "dirt_boost_win_gt12_100": _agg_picks(jra_dirt_bw_gt12),
             "dirt_boost_place_100": _agg_picks(jra_dirt_bp),
@@ -12556,12 +12761,12 @@ def compute_v35_shadow_lab(snapshots):
             "turf_prod_equiv_l2a": _agg(jra_turf_l2a),
             "turf_prod_equiv_combined": _agg(jra_turf_l1 + jra_turf_l2a),
             "oos_reference": {
-                "dirt_boost_win_p1_roi_pct": 120.0,
-                "dirt_boost_win_p2_roi_pct": 114.6,
-                "dirt_boost_win_all_roi_pct": 117.8,
-                "dirt_boost_win_all_picks": 89,
-                "dirt_boost_win_gt12_roi_pct": 121.4,
-                "dirt_trio10_gt12_roi_pct": 102.0,
+                "f7_dirt_boost_win_max2_p1_roi_pct": 147.7,
+                "f7_dirt_boost_win_max2_p2_roi_pct": 142.2,
+                "f7_dirt_boost_win_max2_all_roi_pct": 145.2,
+                "f7_dirt_boost_win_max2_ex3_roi_pct": 109.0,
+                "dirt_boost_win_all_picks": 75,
+                "dirt_trio10_gt12_roi_pct": 114.2,
                 "turf_trio_ll_diff": 0.00013,
             },
         },
@@ -12583,10 +12788,12 @@ def compute_v35_shadow_lab(snapshots):
         "daily_series": {
             "dates": all_days,
             "a_prod": _daily_cum(a_prod),
+            "ab_cut75": _daily_cum(ab_cut75),
             "b_cut6": _daily_cum(b_cut6),
             "ab_combo": _daily_cum(ab_combo),
             "l1_prod": _daily_cum(l1_prod),
             "l1_win_13_16": _daily_cum(l1_win_13_16),
+            "l3_prod": _daily_cum(l3_prod),
         },
         "retired_v34_shadows": [
             "alloc_c", "alloc_d", "stake_shadow", "kind_pattern_shadow",
