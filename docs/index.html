@@ -662,31 +662,53 @@ function strictRankOf(r) {
   }
   return null;
 }
+function strictBrakeInfo(r) {
+  if (!r) return null;
+  const t = (Array.isArray(r.tickets) && r.tickets[0]) || {};
+  const rs = Array.isArray(r.strict_brake_reasons) ? [...r.strict_brake_reasons] : [];
+  if (!rs.length) {
+    if (t.skip_flag || r.bet_eligible === false) rs.push('実オッズで見送り転換（' + (t.skip_reason || t.skip_flag || '条件割れ') + '）');
+    if (r.drift_warning || t.drift_warning) rs.push('嫌われ軸ドリフト警告（+10.5%超上昇）');
+  }
+  const active = Boolean(r.strict_brake || rs.length);
+  return active ? { active: true, reasons: rs } : null;
+}
 function p2aBadge(r) {
   const rk = strictRankOf(r);
   const ti = strictTierInfo(rk);
-  if (ti) return '<span class="strict-pill ' + ti.cls + '">' + ti.short + '</span>';
+  if (ti) {
+    const brk = strictBrakeInfo(r);
+    return '<span class="strict-pill ' + ti.cls + '">' + ti.short + '</span>' +
+      (brk ? ' <span class="badge warn" style="background:#7f1d1d;color:#fecaca;border-color:#ef4444">🛑 直前見送り転換</span>' : '');
+  }
   if (r.strict_fixed === false) return '<span class="badge" style="opacity:.6">厳選外</span>';
   const x = p2aInfo(r);
-  return x.eligible ? '<span class="badge gold">★ 厳選候補（参考）</span>' : '';
+  return x.eligible ? '<span class="badge gold">★ 厳選候補（実オッズ確定待ち）</span>' : '';
 }
 function p2aBlock(r) {
   const x = p2aInfo(r);
   const rk = strictRankOf(r);
   const ti = strictTierInfo(rk);
+  const brk = ti ? strictBrakeInfo(r) : null;
   const t = (Array.isArray(r.tickets) && r.tickets[0]) || {};
   const boost = t.v35_axis_boost != null ? Number(t.v35_axis_boost).toFixed(3) + 'x' : '—';
   const gapS = x.gap == null ? '算出不可' : x.gap.toFixed(2);
   const oddsS = x.odds == null ? '算出不可（オッズ欠測）' : x.odds.toFixed(1) + '倍';
-  const verdict = ti ? ti.label + '（朝固定・日中再選別なし）' : r.strict_fixed === false ? '厳選外（朝固定）' : x.eligible ? '★ v35厳選候補（朝8時固定前・参考）' : '厳選外（見送り・条件外）';
-  return '<div class="block"><div class="blocktitle">' + verdict + '</div>' +
-    '<div class="small">v35.1 厳選ランク：1位💎ダイヤモンド／2位🥇ゴールド／3位🥈シルバー／4〜6位🥉ブロンズ（Line2案A最優先・残差ブースト順）。' +
-    'このレース：v35ブースト ' + boost + '／スコア差 ' + gapS + '／軸オッズ ' + oddsS + '。</div></div>';
+  const verdict = ti
+    ? (brk ? '🛑 ' + ti.label + ' ― 自動ブレーキ発動（直前オッズで見送り転換・買わない）' : ti.label + '（実発売オッズ固定）')
+    : r.strict_fixed === false ? '厳選外（実発売オッズ固定）' : x.eligible ? '★ v36厳選候補（実発売オッズ確定待ち・参考）' : '厳選外（見送り・条件外）';
+  const brakeHtml = brk
+    ? '<div class="small" style="margin-top:6px;padding:6px 8px;border:1px solid #ef4444;border-radius:4px;background:rgba(127,29,29,.28);color:#fecaca;font-weight:700">🛑 自動ブレーキ理由：' + esc(brk.reasons.join(' ／ ')) + '。実オッズが条件割れまたは大幅ドリフトのため購入見送り推奨。</div>'
+    : '';
+  return '<div class="block"' + (brk ? ' style="border-color:#ef4444;background:rgba(127,29,29,.12)"' : '') + '><div class="blocktitle"' + (brk ? ' style="color:#fca5a5"' : '') + '>' + verdict + '</div>' +
+    '<div class="small">v36.3 厳選ランク：1位💎ダイヤモンド／2位🥇ゴールド／3位🥈シルバー／4〜6位🥉ブロンズ（実発売オッズ確認後に固定・直前自動ブレーキ付き）。' +
+    'このレース：v36ブースト ' + boost + '／スコア差 ' + gapS + '／現在軸オッズ ' + oddsS + '。</div>' + brakeHtml + '</div>';
 }
 function renderP2aSummary() {
   const el = $('p2aSummary');
   if (!el || !DATA) return;
   const today = DATA.races || [];
+  const byId = new Map(today.map(r => [String(r.id), r]));
   const fixed = DATA.strict_fixed && DATA.strict_fixed.today;
   const line = (e, idx) => {
     const rk = e.rank || (idx + 1);
@@ -694,15 +716,19 @@ function renderP2aSummary() {
     const pill = ti ? '<span class="strict-pill ' + ti.cls + '">' + ti.short + '</span>' : '';
     const ln = e.v35_line === 'L2' ? 'Line2高配当' : (e.v35_line === 'L1' ? 'Line1安定' : '');
     const bs = e.v35_boost_at_fix != null ? 'ブースト' + Number(e.v35_boost_at_fix).toFixed(3) + 'x' : ('スコア差' + Number(e.gap_at_fix || 0).toFixed(2));
-    return '<div class="small" style="margin:6px 0">' + pill + '<b>' + esc(e.course || '') + ' ' +
+    const liveR = byId.get(String(e.race_id));
+    const brk = strictBrakeInfo(liveR);
+    const brkTag = brk ? ' <span class="badge warn" style="background:#7f1d1d;color:#fecaca;border-color:#ef4444">🛑 直前見送り転換（買わない）</span>' : '';
+    return '<div class="small" style="margin:6px 0' + (brk ? ';color:#fca5a5' : '') + '">' + pill + '<b>' + esc(e.course || '') + ' ' +
       esc(e.race_no ?? '—') + 'R ' + esc(e.name || '') + '</b>' +
       (ln ? ' [' + ln + ']' : '') + ' ― ' + bs +
-      (e.axis_odds_at_fix == null ? '' : '／軸' + Number(e.axis_odds_at_fix).toFixed(1) + '倍') + '</div>';
+      (e.axis_odds_at_fix == null ? '' : '／固定時軸' + Number(e.axis_odds_at_fix).toFixed(1) + '倍') + brkTag + '</div>';
   };
   if (fixed && Array.isArray(fixed.races)) {
-    el.innerHTML = '<div class="block"><div class="blocktitle">💎 本日の厳選ランク（朝固定・最大6R）</div>' +
+    const modeLabel = fixed.odds_mode === 'live_sales_odds' ? '実発売オッズ固定' : '固定済み';
+    el.innerHTML = '<div class="block"><div class="blocktitle">💎 本日の厳選ランク（' + modeLabel + '・最大6R＋直前自動ブレーキ）</div>' +
       '<div class="small" style="margin-bottom:8px">本日全' + today.length + 'R中、厳選 ' + fixed.races.length + 'R（' +
-      esc((fixed.fixed_at || '').slice(11,16)) + '固定・日中は再選別しません）。良い順に 💎ダイヤモンド(1位) → 🥇ゴールド(2位) → 🥈シルバー(3位) → 🥉ブロンズ(4〜6位)。</div>' +
+      esc((fixed.fixed_at || '').slice(11,16)) + '固定）。直前オッズで条件割れ・大幅ドリフトしたレースは 🛑 赤警告で自動ブレーキ表示します。</div>' +
       (fixed.races.length ? fixed.races.map(line).join('') : '<div class="small">厳選対象レースはありません。</div>') + '</div>';
     return;
   }
@@ -723,9 +749,9 @@ function renderP2aSummary() {
       (t.v35_line ? ' [' + (t.v35_line === 'L2' ? 'Line2高配当' : 'Line1安定') + ']' : '') +
       (t.v35_axis_boost != null ? ' ― ブースト' + Number(t.v35_axis_boost).toFixed(3) + 'x' : '') + '</div>';
   };
-  el.innerHTML = '<div class="block"><div class="blocktitle">💎 本日の厳選ランク（朝8時固定前・参考）</div>' +
-    '<div class="small" style="margin-bottom:8px">本日全' + today.length + 'R中、現在の厳選候補 ' + elig.length + 'R。朝8時以降のオッズ確定で固定します。</div>' +
-    (elig.length ? elig.map(line2).join('') : '<div class="small">厳選対象レースはありません。</div>') + '</div>';
+  el.innerHTML = '<div class="block"><div class="blocktitle">💎 本日の厳選ランク（実発売オッズ確定待ち・参考）</div>' +
+    '<div class="small" style="margin-bottom:8px">本日全' + today.length + 'R中、現在の参考候補 ' + elig.length + 'R。発売前の予想オッズでは固定せず、実発売オッズ取得後（地方10:30頃〜／中央9時〜）に正式固定します。</div>' +
+    (elig.length ? elig.map(line2).join('') : '<div class="small">現在の厳選候補レースはありません。</div>') + '</div>';
 }
 function skipInfo(r) {
   /* 見送り表示（2026-12-27 閣下指示）：最強版ガード見送りとゲート外を

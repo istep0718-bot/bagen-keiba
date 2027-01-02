@@ -575,7 +575,7 @@ JST = timezone(timedelta(hours=9))
 NOW = datetime.now(JST)
 TODAY = NOW.strftime("%Y%m%d")
 TOMORROW = (NOW + timedelta(days=1)).strftime("%Y%m%d")
-ENGINE_VERSION = "BAGEN_36.2_ODDS_GUARD_TURF_PREP"
+ENGINE_VERSION = "BAGEN_36.3_LIVE_ODDS_STRICT_BRAKE"
 V35_B_SHADOW_START_DATE = "2026-12-31"
 MAX_NEW_FORM_FETCHES = 48
 FORM_FETCHED_THIS_RUN = 0
@@ -5183,8 +5183,36 @@ def build_p2a_trio_conc_shadow(ranked, tickets, bet_eligible, race_date):
 # 表示・選別のみ。モデル係数・順位・軸・本番買い目には一切使わない。
 STRICT_FIXED_MAX = 6
 STRICT_FIXED_KEEP_DAYS = 90
-STRICT_FIXED_MIN_HOUR_JST = 8
+STRICT_FIXED_MIN_HOUR_JST = 10
+STRICT_FIXED_JRA_MIN_HOUR_JST = 9
 STRICT_FIXED_MIN_ODDS_COV_RATIO = 0.50
+
+
+def _is_live_odds_race(race):
+    """v36.3: 朝8時のnetkeiba予想オッズではなく、本物の実発売オッズ（オッズ専用ページ / JRA公式 /
+    または11時以降の正常実オッズ・朝比変動確認済み）が取れているレースか判定する。"""
+    horses = [h for h in (race.get("horses") or []) if isinstance(h, dict)]
+    if not horses:
+        return False
+    live_src = sum(
+        1 for h in horses
+        if h.get("odds_source") in ("オッズ専用ページ", "JRA公式")
+        and isinstance(h.get("odds"), (int, float)) and h["odds"] >= 1.0
+    )
+    if live_src >= max(3, int(len(horses) * 0.5)):
+        return True
+    om = {h["horse_no"]: h["odds"] for h in horses
+          if isinstance(h.get("horse_no"), int) and isinstance(h.get("odds"), (int, float)) and h["odds"] >= 1.0}
+    if len(om) < max(3, int(len(horses) * 0.85)) or _is_corrupt_odds_map(om):
+        return False
+    # 予想オッズから実際に動いている（実発売プール反映済み）または11時以降は実発売扱い
+    moved = sum(
+        1 for h in horses
+        if isinstance(h.get("odds_steam"), (int, float)) and abs(h["odds_steam"]) >= 0.03
+    )
+    if moved >= 2:
+        return True
+    return NOW.hour >= 11
 
 def _strict_gap_axis(race):
     hs = [h for h in (race.get("horses") or []) if isinstance(h, dict)
@@ -5267,15 +5295,48 @@ def _select_strict_entries(races):
         })
     return out
 
-def apply_strict_fixed(history, today_races, tomorrow_races=None):
-    """当日の厳選を朝8時以降（オッズ確定後）に固定し、各レースへフラグを刻む。
 
-    - 00:00〜07:59 JST（深夜〜早朝の仮オッズ帯）では固定を保留し、
-      08:00 JST 以降かつオッズ取得率が揃った初回実行で固定する。
-    - 08:00 JST 以降に一度固定された日は絶対に上書きしない（オッズ変動で入れ替えない）。
-    - 翌日分は前夜に固定しない（朝になってから固定する）。
-    - 取得が明らかに欠けた朝（12R未満）、オッズ取得率50%未満、またはオッズ欠測で
-      厳選0Rの朝は昼12時まで固定を保留する（欠けたデータで1日を縛らない）。
+def _eval_strict_brake(race, fixed_info):
+    """v36.3: 厳選固定後に実オッズ変動で条件割れ・大幅ドリフト・軸交代が起きた場合、
+    自動ブレーキフラグ（strict_brake / strict_brake_reasons）を立てて事故購入を止血する。"""
+    reasons = []
+    tk = ((race.get("tickets") or [{}])[0] or {}) if race.get("tickets") else {}
+    if tk.get("skip_flag") or tk.get("floor_met") is False or race.get("bet_eligible") is False:
+        sr = tk.get("skip_reason") or tk.get("skip_flag") or "購入条件割れ"
+        reasons.append(f"実オッズで見送り転換（{sr}）")
+    _gap, cur_ax = _strict_gap_axis(race)
+    fx_no = (fixed_info or {}).get("axis_horse_no")
+    fx_name = (fixed_info or {}).get("axis_name") or ""
+    fx_odds = (fixed_info or {}).get("axis_odds_at_fix")
+    cur_no = (cur_ax or {}).get("horse_no")
+    cur_name = (cur_ax or {}).get("name") or (cur_ax or {}).get("horse") or ""
+    cur_odds = (cur_ax or {}).get("odds")
+    if fx_no is not None and cur_no is not None and int(cur_no) != int(fx_no):
+        reasons.append(f"軸交代（固定:{fx_no}番{fx_name} → 現在:{cur_no}番{cur_name}）")
+    drift_flag = bool(race.get("drift_warning") or tk.get("drift_warning"))
+    fixed_drift_pct = None
+    if (fx_no is not None and cur_no is not None and int(cur_no) == int(fx_no)
+            and isinstance(fx_odds, (int, float)) and fx_odds > 0
+            and isinstance(cur_odds, (int, float)) and cur_odds > 0):
+        pct = (float(cur_odds) / float(fx_odds) - 1.0) * 100.0
+        if pct >= 10.5:
+            fixed_drift_pct = round(pct, 1)
+    if drift_flag or fixed_drift_pct is not None:
+        dp = tk.get("axis_drift_pct") if drift_flag else fixed_drift_pct
+        dp_s = f"+{float(dp):.1f}%" if isinstance(dp, (int, float)) else "+10.5%超"
+        reasons.append(f"嫌われ軸ドリフト警告（オッズ{dp_s}上昇）")
+    return bool(reasons), reasons
+
+
+def apply_strict_fixed(history, today_races, tomorrow_races=None):
+    """v36.3: 当日の厳選を「実発売オッズ確認後」に固定し、直前オッズ条件割れ時は自動ブレーキを刻む。
+
+    - 朝8時の発売前・予想オッズ段階では固定を保留し（「実発売オッズ確定待ち」）、
+      地方は 10:00 JST 以降（中央JRA公式実オッズ日は 09:00 JST 以降）に
+      実発売オッズ（オッズ専用ページ / JRA公式）が半数以上のレースで揃った初回実行で固定する。
+    - 一度実発売オッズで固定された日は再選別しないが、その後の直前オッズ変動で
+      見送り転換・大幅ドリフト・軸交代が起きたレースには strict_brake=True を自動付与する。
+    - 翌日分は前夜に固定しない。
     戻り値: data.json に載せる {"today": entry|None, "tomorrow": None}
     """
     try:
@@ -5289,48 +5350,48 @@ def apply_strict_fixed(history, today_races, tomorrow_races=None):
             and isinstance(entry.get("race_ids"), list)
         )
         # もし深夜（08:00 JST未満）に誤固定された履歴があり、現在08:00以降なら再固定を許可
-        if valid_entry and NOW.hour >= STRICT_FIXED_MIN_HOUR_JST:
+        if valid_entry and NOW.hour >= 8:
             try:
                 fixed_dt = datetime.fromisoformat(str(entry.get("fixed_at") or ""))
-                if fixed_dt.hour < STRICT_FIXED_MIN_HOUR_JST:
+                if fixed_dt.hour < 8:
                     valid_entry = False
             except ValueError:
                 pass
         if not valid_entry:
             entry = None
             races = today_races or []
-            # 当日分でないレースが混ざる場合は固定しない
             races_today = [r for r in races
                            if str(r.get("date") or today_iso) == today_iso]
+            has_jra = any(r.get("kind") == "中央" for r in races_today)
+            min_hour = STRICT_FIXED_JRA_MIN_HOUR_JST if has_jra else STRICT_FIXED_MIN_HOUR_JST
             defer = False
-            if NOW.hour < STRICT_FIXED_MIN_HOUR_JST:
+            if NOW.hour < min_hour:
                 defer = True
             if races_today and len(races_today) < 12 and NOW.hour < 12:
                 defer = True
             if races_today and not defer and NOW.hour < 12:
-                # 朝オッズが十分に揃っていない段階での早計な固定を防ぐ
-                odds_ready = sum(
-                    1 for r in races_today
-                    if float(r.get("odds_coverage") or 0.0) >= 0.85
-                )
-                if odds_ready < len(races_today) * STRICT_FIXED_MIN_ODDS_COV_RATIO:
+                # 予想オッズ段階での早計な固定を防止: 実発売オッズが半数以上で揃うまで保留
+                live_ready = sum(1 for r in races_today if _is_live_odds_race(r))
+                if live_ready < len(races_today) * STRICT_FIXED_MIN_ODDS_COV_RATIO:
                     defer = True
             entries = _select_strict_entries(races_today) if races_today else []
             if races_today and not entries and NOW.hour < 12:
-                # オッズ欠測見送りが原因で0Rなら、オッズが揃うまで保留
                 if any((((r.get("tickets") or [{}])[0] or {}).get("skip_flag")
                         == "odds_missing_floor_unverified")
                        for r in races_today if r.get("tickets")):
                     defer = True
             if races_today and not defer:
+                live_cnt = sum(1 for r in races_today if _is_live_odds_race(r))
                 entry = {
                     "date": today_iso,
                     "fixed_at": NOW.isoformat(),
-                    "rule": "v35.1 2ライン（L2案A優先 / L1安定）・朝8時以降固定・最大6",
+                    "odds_mode": "live_sales_odds" if live_cnt >= len(races_today) * 0.5 else "fallback_noon",
+                    "live_odds_races": live_cnt,
+                    "rule": "v36.3 実発売オッズ確定後固定（L2案A優先 / L1安定）・最大6＋直前自動ブレーキ",
                     "race_ids": [e["race_id"] for e in entries],
                     "races": entries,
                     "pool_races": len(races_today),
-                    "note": "朝8時以降にオッズ確定後固定・日中は再選別しない。",
+                    "note": "実発売オッズ確認後に厳選固定。直前オッズで条件割れ・大幅ドリフト時は自動ブレーキで見送り警告。",
                 }
                 store[today_iso] = entry
         # 古い固定記録は90日分だけ保持
@@ -5340,27 +5401,40 @@ def apply_strict_fixed(history, today_races, tomorrow_races=None):
         history["strict_fixed"] = store
         ids = list(entry.get("race_ids") or []) if entry else []
         rank = {rid: i + 1 for i, rid in enumerate(ids)}
+        fixed_map = {str(e.get("race_id")): e for e in ((entry or {}).get("races") or []) if isinstance(e, dict)}
         for r in today_races or []:
             if entry:
-                rk = rank.get(str(r.get("id")))
+                rid_s = str(r.get("id"))
+                rk = rank.get(rid_s)
                 tc, tl = _strict_tier_for_rank(rk)
                 r["strict_fixed"] = rk is not None
                 r["strict_fixed_rank"] = rk
                 r["strict_tier"] = tc
                 r["strict_tier_label"] = tl
                 r["strict_fixed_at"] = entry.get("fixed_at")
+                if rk is not None:
+                    brk, brk_reasons = _eval_strict_brake(r, fixed_map.get(rid_s))
+                    r["strict_brake"] = brk
+                    r["strict_brake_reasons"] = brk_reasons
+                else:
+                    r["strict_brake"] = False
+                    r["strict_brake_reasons"] = []
             else:
                 r["strict_fixed"] = None
                 r["strict_fixed_rank"] = None
                 r["strict_tier"] = None
                 r["strict_tier_label"] = None
                 r["strict_fixed_at"] = None
+                r["strict_brake"] = False
+                r["strict_brake_reasons"] = []
         for r in tomorrow_races or []:
             r["strict_fixed"] = None
             r["strict_fixed_rank"] = None
             r["strict_tier"] = None
             r["strict_tier_label"] = None
             r["strict_fixed_at"] = None
+            r["strict_brake"] = False
+            r["strict_brake_reasons"] = []
         return {"today": entry, "tomorrow": None}
     except Exception as e:
         warn("厳選朝固定に失敗（表示のみ・本番継続）: " + type(e).__name__)
@@ -7108,13 +7182,14 @@ def update_snapshot(snapshots, race):
                 snap_last_outsiders = [
                     h.get("horse_no") for h in race.get("outsiders")
                     if isinstance(h, dict)]
-    # v36.0: 過去走カバレッジが発走前に大幅改善（<50% → >=70%）した場合も凍結予想を1回更新可
+    # v36.0 / v36.3: 発走前に過去走カバレッジ大幅改善 OR 予想オッズ→実発売オッズへ初回切替時は凍結予想を1回更新可
     _rd_diag = race.get("runner_diagnostic") or {}
     _rc_now = race.get("runner_count") or len(race.get("horses") or [])
     _cur_form_cov = (
         round((_rd_diag.get("past_form_count") or 0) / _rc_now, 4)
         if _rc_now else 0.0
     )
+    _cur_odds_live = _is_live_odds_race(race)
     _old_fp = old.get("frozen_prediction") or {}
     _old_form_cov = _old_fp.get("past_form_coverage")
     _refresh_frozen = (
@@ -7123,6 +7198,7 @@ def update_snapshot(snapshots, race):
             (snap_odds_coverage is not None and snap_odds_coverage >= 0.85
              and ((_old_fp.get("tickets") or {}).get("skip_flag") == "odds_missing_floor_unverified"))
             or (_pre_post and _old_form_cov is not None and _old_form_cov < 0.50 and _cur_form_cov >= 0.70)
+            or (_pre_post and _cur_odds_live and _old_fp.get("odds_is_live") is not True)
         )
     )
     # v34.18: 展開（ペース）予測の事前記録。脚質の頭数から単純な
@@ -7176,6 +7252,7 @@ def update_snapshot(snapshots, race):
             if (old.get("frozen_prediction") and not _refresh_frozen)
             else {
             "past_form_coverage": _cur_form_cov,
+            "odds_is_live": _cur_odds_live,
             "top5": [
                 {"horse_no": h.get("horse_no"), "name": h.get("name"),
                  "score": h.get("score"), "odds": h.get("odds"), "rank": h.get("rank"),
